@@ -30,12 +30,14 @@ let D = {
     qr: '',
     tgBotToken: '',
     tgChatId: '',
-    waLink: '',
+    tgGroupLink: 'https://t.me/',
+    waLink: 'https://chat.whatsapp.com/',
     // Editable Login Page Texts
     loginTag: 'INDIA - NO 1 PRINT PORTAL',
     loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login',
     loginSub: 'Apne Customer Account me Login Karein',
+    loginTrust: 'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.',
     loginPills: '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up (UPI / QR)\n🛡️ 100% Encrypted Customer Data\n↩ Reject hone par Instant Auto Refund'
   }
 };
@@ -211,10 +213,13 @@ function render() {
   applyAllPatches();
 }
 
-// ================= AUTH VIEW (ADMIN EDITABLE) =================
+// ================= AUTH VIEW (ADMIN EDITABLE + GROUP LINKS) =================
 function authView() {
   const S = D.settings || {};
-  const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up\n🛡️ Secure Data\n↩ Auto Refund on Reject').split('\n').filter(Boolean);
+  const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up (UPI / QR)\n🛡️ 100% Encrypted Customer Data\n↩ Reject hone par Instant Auto Refund').split('\n').filter(Boolean);
+  const tgLink = (S.tgGroupLink || '').trim();
+  const waLink = (S.waLink || '').trim();
+
   return `
   <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
   <div class="login-stage">
@@ -223,8 +228,20 @@ function authView() {
         <div class="hero-tag">${esc(S.loginTag || 'INDIA - NO 1 PRINT PORTAL')}</div>
         <div style="opacity:.85;font-size:14px">${esc(S.loginWelcome || 'Welcome back to')}</div>
         <h1 style="font-size:32px;margin:4px 0 8px">${esc(S.title || 'PDF PRINT PORTAL')}</h1>
-        <p style="opacity:.88">${esc(S.sub || '')}</p>
+        <p style="opacity:.88;margin-bottom:10px">${esc(S.sub || '')}</p>
         ${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}
+
+        <div style="margin-top:14px;padding:12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.16);font-size:12.5px;line-height:1.5">
+          <b>🔒 Trusted & Secure Portal</b><br>
+          <span style="opacity:.9">${esc(S.loginTrust || 'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.')}</span>
+        </div>
+
+        ${(tgLink || waLink) ? `
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+            ${tgLink ? `<a href="${esc(tgLink)}" target="_blank" rel="noopener" class="btn" style="flex:1;min-width:150px;background:#0284c7;color:#fff"><i class="fab fa-telegram-plane"></i> Join Telegram</a>` : ''}
+            ${waLink ? `<a href="${esc(waLink)}" target="_blank" rel="noopener" class="btn g" style="flex:1;min-width:150px;background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i> Join WhatsApp</a>` : ''}
+          </div>
+        ` : ''}
       </div>
       <div style="display:flex;gap:14px;font-weight:800;font-size:13px">
         <div>👥 ${D.users.filter(u => u.role === 'customer').length} Members</div>
@@ -275,17 +292,23 @@ function secretDeskView() {
   </div>`;
 }
 
+// FAST INSTANT LOGIN (No blocking wait on full data.json sync)
 async function custLogin() {
   if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
-  await syncRemote(false);
   const u = $('#u_name').value.trim(), h = await hash($('#u_pass').value);
   const user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
   if (!user) return toast('Galat username ya password');
   if (user.locked) return toast('Account locked hai');
-  user.loginCount = (user.loginCount || 0) + 1; user.lastLogin = now();
-  await syncRemote(true);
-  me = user; sessionStorage.setItem('pp_me', me.id); view = 'dash'; render(); checkPopup();
+  user.loginCount = (user.loginCount || 0) + 1;
+  user.lastLogin = now();
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  view = 'dash';
+  render();
+  checkPopup();
+  syncRemote(true); // background save
 }
+
 async function custReg() {
   if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
   await syncRemote(false);
@@ -296,19 +319,25 @@ async function custReg() {
   D.users.push(nc); logActivity('New customer registered: ' + nc.u); await syncRemote(true);
   activeTab = 'in'; toast('Account ban gaya! Login karein: ' + nc.id); render();
 }
+
 async function secretLogin() {
-  await syncRemote(false);
   const u = $('#sec_u').value.trim(), h = await hash($('#sec_p').value);
   const tr = secretRole === 'operator' ? 'staff' : 'admin';
   const user = D.users.find(x => x.role === tr && x.u === u && x.hash === h);
   if (!user) return toast('Galat Username ya Password');
-  user.loginCount = (user.loginCount || 0) + 1; user.lastLogin = now();
-  await syncRemote(true);
-  me = user; sessionStorage.setItem('pp_me', me.id); secretModal = false; view = 'dash'; render();
+  user.loginCount = (user.loginCount || 0) + 1;
+  user.lastLogin = now();
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  secretModal = false;
+  view = 'dash';
+  render();
+  syncRemote(true); // background save
 }
+
 function logout() { me = null; sessionStorage.removeItem('pp_me'); sessionStorage.removeItem('pp_popup_seen'); newCap(); render(); }
 
-// ================= MAIN SHELL (ALL SCREENSHOT-2 ADMIN BUTTONS) =================
+// ================= MAIN SHELL =================
 function shell(body) {
   const isAdmin = me.role === 'admin', isCust = me.role === 'customer', S = D.settings || {};
   const isDark = localStorage.getItem('pp_theme') === 'dark';
@@ -405,7 +434,7 @@ function dashView() {
       <button class="btn o" onclick="view='payments';render()">💰 UTR Queue</button>
       <button class="btn g" onclick="view='alerts_settings';render()">🔔 Alerts</button>
       <button class="btn" style="background:#6366f1" onclick="view='notice_settings';render()">📢 Ticker & Popup</button>
-      <button class="btn dark" onclick="view='portal_settings';render()">✏️ Edit Login Page</button>
+      <button class="btn dark" onclick="view='portal_settings';render()">✏️ Edit Login Page & Groups</button>
     </div>
     <div class="card"><h3 style="margin-bottom:10px">⏳ Pending Orders</h3>${ordersTable(D.orders.filter(o => o.status === 'Pending'))}</div>
     <div class="card"><h3 style="margin-bottom:10px">💰 UTR Payments Waiting</h3>${D.pays.filter(p => p.status === 'Pending').map(p => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><span><b>₹${p.amt}</b> — ${esc(p.uname)} (${esc(p.utr)})</span><button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button></div>`).join('') || '<p style="color:var(--mut)">Koi payment pending nahi</p>'}</div>`;
@@ -507,7 +536,7 @@ async function submitOrder(id) {
   toast('Order submitted: #' + ordId); view = 'orders'; render();
 }
 
-// ================= COMPLETE SERVICE BUILDER (SCREENSHOT 1 EXACT FORM) =================
+// ================= SERVICE BUILDER =================
 function openSvcEditor(id = null) {
   editingSvcId = id;
   const s = id ? D.services.find(x => x.id === id) : null;
@@ -806,7 +835,7 @@ async function addStaff() {
   logActivity('Created staff: '+u); await syncRemote(true); render();
 }
 
-// ================= PORTAL, LOGIN PAGE TEXT & PAYMENT SETTINGS =================
+// ================= PORTAL, LOGIN PAGE TEXT & GROUP LINKS =================
 function portalSettingsView() {
   const S = D.settings || {};
   return `<div class="card" style="max-width:720px">
@@ -816,6 +845,14 @@ function portalSettingsView() {
       <div><label>Merchant UPI ID</label><input id="s_upi" value="${esc(S.upi||'')}"></div>
     </div>
     <label>Subtitle</label><input id="s_sub" value="${esc(S.sub||'')}">
+
+    <hr style="margin:14px 0;border:0;border-top:1px dashed var(--border)">
+    <h4>📲 Join Group Links (Login Page par buttons dikhenge)</h4>
+    <div class="two">
+      <div><label>Telegram Group Link</label><input id="lp_tg" value="${esc(S.tgGroupLink||'')}" placeholder="https://t.me/yourgroup"></div>
+      <div><label>WhatsApp Group Link</label><input id="lp_wa" value="${esc(S.waLink||'')}" placeholder="https://chat.whatsapp.com/..."></div>
+    </div>
+
     <hr style="margin:14px 0;border:0;border-top:1px dashed var(--border)">
     <h4>✏️ Login Page Text Editor (Direct Control)</h4>
     <div class="two">
@@ -824,18 +861,22 @@ function portalSettingsView() {
       <div><label>Login Heading</label><input id="lp_head" value="${esc(S.loginHeading||'👤 Member Login')}"></div>
       <div><label>Login Subtext</label><input id="lp_sub" value="${esc(S.loginSub||'Apne Customer Account me Login Karein')}"></div>
     </div>
+    <label>Trust Box Message</label>
+    <input id="lp_trust" value="${esc(S.loginTrust||'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.')}">
     <label>Feature Pills (ek line = ek pill)</label>
     <textarea id="lp_pills" rows="4">${esc(S.loginPills||'')}</textarea>
-    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal & Login Settings</button>
+    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal, Login & Group Settings</button>
   </div>`;
 }
 async function savePortalSettings() {
   const S = D.settings;
   S.title = $('#s_tit').value.trim(); S.upi = $('#s_upi').value.trim(); S.sub = $('#s_sub').value.trim();
+  S.tgGroupLink = $('#lp_tg').value.trim(); S.waLink = $('#lp_wa').value.trim();
   S.loginTag = $('#lp_tag').value.trim(); S.loginWelcome = $('#lp_wel').value.trim();
   S.loginHeading = $('#lp_head').value.trim(); S.loginSub = $('#lp_sub').value.trim();
+  S.loginTrust = $('#lp_trust').value.trim();
   S.loginPills = $('#lp_pills').value;
-  logActivity('Updated Portal & Login Page texts'); await syncRemote(true); toast('Settings Saved!'); render();
+  logActivity('Updated Portal, Login Page & Group Links'); await syncRemote(true); toast('Settings Saved!'); render();
 }
 
 function noticeSettingsView() {
@@ -850,11 +891,12 @@ function noticeSettingsView() {
 }
 function alertsSettingsView() {
   const S = D.settings || {};
-  return `<div class="card" style="max-width:600px"><h3>🔔 Telegram / WhatsApp Alerts</h3>
+  return `<div class="card" style="max-width:600px"><h3>🔔 Telegram / WhatsApp Alerts & Group Links</h3>
     <label>Telegram Bot Token</label><input id="a_tok" value="${esc(S.tgBotToken||'')}">
     <label>Telegram Chat ID</label><input id="a_cid" value="${esc(S.tgChatId||'')}">
-    <label>WhatsApp Support Link</label><input id="a_wa" value="${esc(S.waLink||'')}">
-    <button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value.trim();D.settings.tgChatId=$('#a_cid').value.trim();D.settings.waLink=$('#a_wa').value.trim();syncRemote(true);toast('Alerts Saved!')">Save Alerts</button>
+    <label>Telegram Group Link</label><input id="a_tgg" value="${esc(S.tgGroupLink||'')}" placeholder="https://t.me/yourgroup">
+    <label>WhatsApp Group Link</label><input id="a_wa" value="${esc(S.waLink||'')}" placeholder="https://chat.whatsapp.com/...">
+    <button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value.trim();D.settings.tgChatId=$('#a_cid').value.trim();D.settings.tgGroupLink=$('#a_tgg').value.trim();D.settings.waLink=$('#a_wa').value.trim();syncRemote(true);toast('Alerts & Links Saved!')">Save Alerts & Links</button>
   </div>`;
 }
 
