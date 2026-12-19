@@ -31,7 +31,6 @@ let D = {
     tgBotToken: '',
     tgChatId: '',
     waLink: '',
-    // Editable Login Page Texts
     loginTag: 'INDIA - NO 1 PRINT PORTAL',
     loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login',
@@ -79,7 +78,6 @@ async function hash(p) {
   return t;
 }
 
-// Server se aaya hua data D me set karta hai (GET aur merged-PUT dono yahi use karte hain)
 function adoptState(data, r) {
   D = data; D.rev = r;
   if (!D.patches) D.patches = [];
@@ -103,7 +101,6 @@ function adoptState(data, r) {
   if (me) me = D.users.find(u => u.id === me.id) || me;
 }
 
-// push=true: true (saved) / false (save nahi hua). push=false: data refresh.
 async function syncRemote(push = false) {
   try {
     if (push) {
@@ -113,7 +110,6 @@ async function syncRemote(push = false) {
       });
       const j = await res.json();
       if (res.status === 409) {
-        // Data purana ho gaya tha: latest data lekar user ko batao
         await syncRemote(false);
         toast('Data purana tha, refresh kar diya. Kripya dobara try karein.');
         return false;
@@ -132,7 +128,6 @@ async function syncRemote(push = false) {
   return true;
 }
 
-// ================= SAVED PATCH ROWS ENGINE =================
 function applyAllPatches() {
   const list = (D.patches || []).filter(p => p.enabled !== false);
   let cssOut = '', topHtml = '', botHtml = '';
@@ -225,7 +220,6 @@ function render() {
   applyAllPatches();
 }
 
-// ================= AUTH VIEW (ADMIN EDITABLE) =================
 function authView() {
   const S = D.settings || {};
   const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up\n🛡️ Secure Data\n↩ Auto Refund on Reject').split('\n').filter(Boolean);
@@ -322,7 +316,6 @@ async function secretLogin() {
 }
 function logout() { me = null; sessionStorage.removeItem('pp_me'); sessionStorage.removeItem('pp_popup_seen'); newCap(); render(); }
 
-// ================= MAIN SHELL (ALL SCREENSHOT-2 ADMIN BUTTONS) =================
 function shell(body) {
   const isAdmin = me.role === 'admin', isCust = me.role === 'customer', S = D.settings || {};
   const isDark = localStorage.getItem('pp_theme') === 'dark';
@@ -401,7 +394,6 @@ function getViewContent() {
   }
 }
 
-// ================= DASHBOARD =================
 function dashView() {
   const isAdmin = me.role === 'admin', isStaff = me.role === 'staff';
   const list = D.services.filter(s => {
@@ -476,13 +468,59 @@ function dashStats() {
   </div>`;
 }
 
-// ================= SERVICE DETAIL & ORDER =================
 const myOrders = () => me.role === 'admin' ? D.orders : me.role === 'staff' ? ((me.services||[]).includes('ALL') ? D.orders : D.orders.filter(o => (me.services||[]).includes(o.sid))) : D.orders.filter(o => o.uid === me.id);
 function openServiceDetail(id) { selectedService = D.services.find(x => x.id === id); view = 'service_detail'; render(); }
 
 function serviceDetailView() {
   const s = selectedService; if (!s) return '<div class="card">Service nahi mili</div>';
   const fp = finalPrice(s), low = me.wallet < fp;
+
+  // Special 3D Super Fast Advance UI (sirf SRV0009 ke liye)
+  if (s.id === 'SRV0009') {
+    const recent = myOrders().filter(o => o.sid === 'SRV0009').slice(0, 10);
+    return `<button class="btn s dark" style="margin-bottom:12px" onclick="view='dash';render()">← Back</button>
+    <div style="background:linear-gradient(135deg,#ff4500,#ff8c00);color:#fff;border-radius:20px;padding:22px;margin-bottom:18px;box-shadow:0 12px 28px rgba(255,69,0,.28)">
+      <span style="display:inline-block;background:#facc15;color:#422006;font-weight:900;font-size:11px;padding:4px 12px;border-radius:99px;margin-bottom:8px">⚡ ${esc(s.serverLabel || 'SUPER FAST SERVER — AUTO')}</span>
+      <h2 style="font-size:24px;margin-bottom:6px">${esc(s.name)}</h2>
+      <p style="opacity:.95;font-size:13.5px;margin-bottom:10px">${esc(s.desc || 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.')}</p>
+      <a onclick="const n=D.services.find(x=>x.id==='SRV0006');if(n)openServiceDetail(n.id)" style="color:#fff;text-decoration:underline;font-weight:700;font-size:12.5px">⏱ Normal server (₹80) par jaana hai? Yahan click karein</a>
+    </div>
+    <div class="two" style="align-items:start">
+      <div class="card" style="border-radius:18px;padding:20px">
+        <h3 style="margin-bottom:10px">⚡ Super Fast — Data Lagaiye</h3>
+        ${(s.fields || []).map((f, i) => `
+          <label>${esc(f.label)} ${f.req ? '<span style="color:#dc2626">*</span>' : '<span style="background:#fef08a;color:#422006;padding:1px 6px;border-radius:4px;font-size:10px">optional</span>'}</label>
+          ${f.type === 'dropdown' ? `<select id="sf_${i}">${(f.opts || '').split(',').map(o => `<option value="${esc(o.trim().startsWith('--')?'':o.trim())}">${esc(o.trim())}</option>`).join('')}</select>`
+            : f.type === 'file' ? `<input id="sf_${i}" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`
+            : f.label.toLowerCase().includes('birth') ? `<input id="sf_${i}" type="text" maxlength="10" placeholder="${esc(f.placeholder || 'DD-MM-YYYY')}" oninput="let v=this.value.replace(/\\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'-'+v.slice(2,4)+'-'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'-'+v.slice(2);this.value=v;">`
+            : `<input id="sf_${i}" type="${f.type || 'text'}" placeholder="${esc(f.placeholder || '')}">`}
+          ${f.label.toLowerCase().includes('application') ? '<small style="color:var(--mut);font-size:11px">9, 10 ya 11 digit ka number</small>' : ''}
+          ${f.label.toLowerCase().includes('password') ? '<small style="color:var(--mut);font-size:11px">SMS me aaya 6 character ka Password</small>' : ''}
+          ${f.label.toLowerCase().includes('birth') ? '<small style="color:var(--mut);font-size:11px">01011990 type karein — apne aap 01-01-1990</small>' : ''}
+          ${f.type === 'file' ? '<small style="color:var(--mut);font-size:11px">Saaf passport size photo — JPG / PNG / GIF / PDF, 1 MB tak.</small>' : ''}
+        `).join('')}
+        <div class="two" style="margin:14px 0 10px;gap:10px">
+          <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px"><small style="color:var(--mut);font-weight:700">WALLET BALANCE</small><div style="font-size:18px;font-weight:900;margin-top:2px">${rupee(me.wallet)}</div></div>
+          <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px"><small style="color:var(--mut);font-weight:700">SUPER FAST CHARGE</small><div style="font-size:18px;font-weight:900;color:#dc2626;margin-top:2px">${rupee(fp)}</div></div>
+        </div>
+        ${low ? `<p style="color:#dc2626;font-weight:700;margin-bottom:8px">Wallet balance kam hai (${rupee(me.wallet)}).</p>` : ''}
+        <button class="btn" style="width:100%;padding:13px;font-size:15px;border-radius:12px;background:linear-gradient(135deg,#ea580c,#c2410c)" onclick="submitOrder('${s.id}')" ${low ? 'disabled' : ''}>⚡ Submit — Super Fast</button>
+      </div>
+      <div class="card" style="border-radius:18px;padding:20px">
+        <h3 style="margin-bottom:10px">⏱ Aapki Recent 10 Advance Requests</h3>
+        <div class="tw"><table>
+          <tr><th>Date</th><th>App No</th><th>Status</th><th>Receiving / Wajah</th></tr>
+          ${recent.map(o => `<tr>
+            <td>${esc(String(o.t||'').split(',')[0])}</td>
+            <td><b>${esc((o.formData && o.formData['Application Number']) || o.id)}</b></td>
+            <td><span class="tag ${o.status}">${o.status}</span></td>
+            <td>${o.file ? `<a class="btn s o" href="${o.file}" download="${esc(o.fname||'file')}">⬇ Download</a>` : '-'}</td>
+          </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--mut);padding:16px">Abhi koi request nahi</td></tr>'}
+        </table></div>
+      </div>
+    </div>`;
+  }
+
   return `<button class="btn s dark" style="margin-bottom:12px" onclick="view='dash';render()">← Back</button>
   <div class="two">
     <div class="card">
@@ -504,7 +542,7 @@ function serviceDetailView() {
 }
 
 async function submitOrder(id) {
-  await syncRemote(false); // latest wallet aur service status lekar hi order lein
+  await syncRemote(false);
   const s = D.services.find(x => x.id === id);
   if (!s || s.on === false || s.archived) return toast('Ye service abhi available nahi hai');
   const fp = finalPrice(s);
@@ -526,7 +564,6 @@ async function submitOrder(id) {
   toast('Order submitted: #' + ordId); view = 'orders'; render();
 }
 
-// ================= COMPLETE SERVICE BUILDER (SCREENSHOT 1 EXACT FORM) =================
 function openSvcEditor(id = null) {
   editingSvcId = id;
   const s = id ? D.services.find(x => x.id === id) : null;
@@ -713,7 +750,6 @@ async function deleteSvcSafe(id) {
   logActivity('Deleted service: ' + id); await syncRemote(true); render();
 }
 
-// ================= CATEGORIES =================
 function categoriesView() {
   return `<div class="card"><h3>🗂️ Categories Manager</h3>
     <div style="display:flex;gap:8px;margin-top:8px"><input id="cat_id" placeholder="ID (e.g. gst)"><input id="cat_n" placeholder="Name (e.g. GST)"><input id="cat_i" placeholder="Emoji" value="📁" style="width:80px"><button class="btn g" onclick="addCat()">Add</button></div>
@@ -727,7 +763,6 @@ async function addCat() {
   await syncRemote(true); render();
 }
 
-// ================= WALLET / ORDERS / STAFF / USERS / PAYMENTS =================
 function walletView() {
   const S = D.settings || {}, myPays = D.pays.filter(p => p.uid === me.id), upiId = S.upi || 'merchant@upi';
   const qrSrc = S.qr || `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=${encodeURIComponent(S.title)}&cu=INR`)}`;
@@ -791,14 +826,13 @@ function viewOrderData(id) {
 function uploadOrderFile(id, inp) {
   const f = inp.files[0]; if (!f) return;
   const fr = new FileReader(); fr.onload = async () => {
-    await syncRemote(false); // pehle latest status dekho (double action se bachne ke liye)
+    await syncRemote(false);
     const o = D.orders.find(x => x.id === id);
     if (!o || o.status !== 'Pending') { render(); return toast('Ye order pehle hi process ho chuka hai'); }
     o.file = fr.result; o.fname = f.name; o.status = 'Completed';
     logActivity('Completed #' + id); await syncRemote(true); render(); toast('Order Completed!');
   }; fr.readAsDataURL(f);
 }
-// Purane Staff Desk (legacy patch) ka button isi naam se function call karta hai
 function uploadOrderResult(id, inp) { return uploadOrderFile(id, inp); }
 async function rejectOrder(id) {
   if (!confirm('Reject & refund?')) return;
@@ -846,7 +880,6 @@ async function addStaff() {
   logActivity('Created staff: '+u); await syncRemote(true); render();
 }
 
-// ================= PORTAL, LOGIN PAGE TEXT & PAYMENT SETTINGS =================
 function portalSettingsView() {
   const S = D.settings || {};
   return `<div class="card" style="max-width:720px">
@@ -898,7 +931,6 @@ function alertsSettingsView() {
   </div>`;
 }
 
-// ================= LIVE CODE PATCHES (ROW SYSTEM) =================
 function patchesView() {
   const list = D.patches || [];
   return `<div class="card">
