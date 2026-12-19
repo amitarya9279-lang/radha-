@@ -30,14 +30,12 @@ let D = {
     qr: '',
     tgBotToken: '',
     tgChatId: '',
-    tgGroupLink: 'https://t.me/',
-    waLink: 'https://chat.whatsapp.com/',
+    waLink: '',
     // Editable Login Page Texts
     loginTag: 'INDIA - NO 1 PRINT PORTAL',
     loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login',
     loginSub: 'Apne Customer Account me Login Karein',
-    loginTrust: 'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.',
     loginPills: '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up (UPI / QR)\n🛡️ 100% Encrypted Customer Data\n↩ Reject hone par Instant Auto Refund'
   }
 };
@@ -81,6 +79,31 @@ async function hash(p) {
   return t;
 }
 
+// Server se aaya hua data D me set karta hai (GET aur merged-PUT dono yahi use karte hain)
+function adoptState(data, r) {
+  D = data; D.rev = r;
+  if (!D.patches) D.patches = [];
+  if (!D.complaints) D.complaints = [];
+  if (!D.logs) D.logs = [];
+  if (!D.categories || !D.categories.length) {
+    D.categories = [
+      { id: 'print', name: 'Print', icon: '🖨️' },
+      { id: 'photo', name: 'Photo', icon: '📸' },
+      { id: 'pdf', name: 'PDF', icon: '📄' },
+      { id: 'form', name: 'Online Form', icon: '📝' },
+      { id: 'voter', name: 'Voter', icon: '🗳️' },
+      { id: 'vehicle', name: 'Vehicle / RC / DL', icon: '🚗' },
+      { id: 'pan', name: 'PAN', icon: '💳' },
+      { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
+      { id: 'exam', name: 'Exam & Cert', icon: '📜' },
+      { id: 'manual', name: 'Manual', icon: '🛠️' }
+    ];
+  }
+  if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
+  if (me) me = D.users.find(u => u.id === me.id) || me;
+}
+
+// push=true: true (saved) / false (save nahi hua). push=false: data refresh.
 async function syncRemote(push = false) {
   try {
     if (push) {
@@ -89,35 +112,24 @@ async function syncRemote(push = false) {
         body: JSON.stringify({ baseRev: D.rev || 0, data: D })
       });
       const j = await res.json();
-      if (j.rev) D.rev = j.rev;
+      if (res.status === 409) {
+        // Data purana ho gaya tha: latest data lekar user ko batao
+        await syncRemote(false);
+        toast('Data purana tha, refresh kar diya. Kripya dobara try karein.');
+        return false;
+      }
+      if (!res.ok) return false;
+      if (j.merged && j.data) adoptState(j.data, j.rev);
+      else if (j.rev) D.rev = j.rev;
+      return true;
     } else {
       const res = await fetch('/api/state', { cache: 'no-store' });
       const j = await res.json();
       rzpReady = !!j.rzpReady;
-      if (j.data) {
-        D = j.data; D.rev = j.rev;
-        if (!D.patches) D.patches = [];
-        if (!D.complaints) D.complaints = [];
-        if (!D.logs) D.logs = [];
-        if (!D.categories || !D.categories.length) {
-          D.categories = [
-            { id: 'print', name: 'Print', icon: '🖨️' },
-            { id: 'photo', name: 'Photo', icon: '📸' },
-            { id: 'pdf', name: 'PDF', icon: '📄' },
-            { id: 'form', name: 'Online Form', icon: '📝' },
-            { id: 'voter', name: 'Voter', icon: '🗳️' },
-            { id: 'vehicle', name: 'Vehicle / RC / DL', icon: '🚗' },
-            { id: 'pan', name: 'PAN', icon: '💳' },
-            { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
-            { id: 'exam', name: 'Exam & Cert', icon: '📜' },
-            { id: 'manual', name: 'Manual', icon: '🛠️' }
-          ];
-        }
-        if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
-        if (me) me = D.users.find(u => u.id === me.id) || me;
-      }
+      if (j.data) adoptState(j.data, j.rev);
     }
-  } catch (e) {}
+  } catch (e) { return false; }
+  return true;
 }
 
 // ================= SAVED PATCH ROWS ENGINE =================
@@ -213,13 +225,10 @@ function render() {
   applyAllPatches();
 }
 
-// ================= AUTH VIEW (ADMIN EDITABLE + GROUP LINKS) =================
+// ================= AUTH VIEW (ADMIN EDITABLE) =================
 function authView() {
   const S = D.settings || {};
-  const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up (UPI / QR)\n🛡️ 100% Encrypted Customer Data\n↩ Reject hone par Instant Auto Refund').split('\n').filter(Boolean);
-  const tgLink = (S.tgGroupLink || '').trim();
-  const waLink = (S.waLink || '').trim();
-
+  const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up\n🛡️ Secure Data\n↩ Auto Refund on Reject').split('\n').filter(Boolean);
   return `
   <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
   <div class="login-stage">
@@ -228,20 +237,8 @@ function authView() {
         <div class="hero-tag">${esc(S.loginTag || 'INDIA - NO 1 PRINT PORTAL')}</div>
         <div style="opacity:.85;font-size:14px">${esc(S.loginWelcome || 'Welcome back to')}</div>
         <h1 style="font-size:32px;margin:4px 0 8px">${esc(S.title || 'PDF PRINT PORTAL')}</h1>
-        <p style="opacity:.88;margin-bottom:10px">${esc(S.sub || '')}</p>
+        <p style="opacity:.88">${esc(S.sub || '')}</p>
         ${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}
-
-        <div style="margin-top:14px;padding:12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.16);font-size:12.5px;line-height:1.5">
-          <b>🔒 Trusted & Secure Portal</b><br>
-          <span style="opacity:.9">${esc(S.loginTrust || 'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.')}</span>
-        </div>
-
-        ${(tgLink || waLink) ? `
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-            ${tgLink ? `<a href="${esc(tgLink)}" target="_blank" rel="noopener" class="btn" style="flex:1;min-width:150px;background:#0284c7;color:#fff"><i class="fab fa-telegram-plane"></i> Join Telegram</a>` : ''}
-            ${waLink ? `<a href="${esc(waLink)}" target="_blank" rel="noopener" class="btn g" style="flex:1;min-width:150px;background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i> Join WhatsApp</a>` : ''}
-          </div>
-        ` : ''}
       </div>
       <div style="display:flex;gap:14px;font-weight:800;font-size:13px">
         <div>👥 ${D.users.filter(u => u.role === 'customer').length} Members</div>
@@ -292,23 +289,17 @@ function secretDeskView() {
   </div>`;
 }
 
-// FAST INSTANT LOGIN (No blocking wait on full data.json sync)
 async function custLogin() {
   if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
+  await syncRemote(false);
   const u = $('#u_name').value.trim(), h = await hash($('#u_pass').value);
   const user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
   if (!user) return toast('Galat username ya password');
   if (user.locked) return toast('Account locked hai');
-  user.loginCount = (user.loginCount || 0) + 1;
-  user.lastLogin = now();
-  me = user;
-  sessionStorage.setItem('pp_me', me.id);
-  view = 'dash';
-  render();
-  checkPopup();
-  syncRemote(true); // background save
+  user.loginCount = (user.loginCount || 0) + 1; user.lastLogin = now();
+  await syncRemote(true);
+  me = D.users.find(x => x.id === user.id) || user; sessionStorage.setItem('pp_me', me.id); view = 'dash'; render(); checkPopup();
 }
-
 async function custReg() {
   if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
   await syncRemote(false);
@@ -319,25 +310,19 @@ async function custReg() {
   D.users.push(nc); logActivity('New customer registered: ' + nc.u); await syncRemote(true);
   activeTab = 'in'; toast('Account ban gaya! Login karein: ' + nc.id); render();
 }
-
 async function secretLogin() {
+  await syncRemote(false);
   const u = $('#sec_u').value.trim(), h = await hash($('#sec_p').value);
   const tr = secretRole === 'operator' ? 'staff' : 'admin';
   const user = D.users.find(x => x.role === tr && x.u === u && x.hash === h);
   if (!user) return toast('Galat Username ya Password');
-  user.loginCount = (user.loginCount || 0) + 1;
-  user.lastLogin = now();
-  me = user;
-  sessionStorage.setItem('pp_me', me.id);
-  secretModal = false;
-  view = 'dash';
-  render();
-  syncRemote(true); // background save
+  user.loginCount = (user.loginCount || 0) + 1; user.lastLogin = now();
+  await syncRemote(true);
+  me = D.users.find(x => x.id === user.id) || user; sessionStorage.setItem('pp_me', me.id); secretModal = false; view = 'dash'; render();
 }
-
 function logout() { me = null; sessionStorage.removeItem('pp_me'); sessionStorage.removeItem('pp_popup_seen'); newCap(); render(); }
 
-// ================= MAIN SHELL =================
+// ================= MAIN SHELL (ALL SCREENSHOT-2 ADMIN BUTTONS) =================
 function shell(body) {
   const isAdmin = me.role === 'admin', isCust = me.role === 'customer', S = D.settings || {};
   const isDark = localStorage.getItem('pp_theme') === 'dark';
@@ -391,7 +376,9 @@ function shell(body) {
   </div>`;
 }
 
+const ADMIN_ONLY_VIEWS = ['manage_services', 'categories', 'staff', 'users_track', 'payments', 'portal_settings', 'notice_settings', 'alerts_settings', 'patches', 'reports', 'logs'];
 function getViewContent() {
+  if (ADMIN_ONLY_VIEWS.includes(view) && me.role !== 'admin') return dashView();
   switch (view) {
     case 'dash': return dashView();
     case 'orders': return ordersView();
@@ -434,7 +421,7 @@ function dashView() {
       <button class="btn o" onclick="view='payments';render()">💰 UTR Queue</button>
       <button class="btn g" onclick="view='alerts_settings';render()">🔔 Alerts</button>
       <button class="btn" style="background:#6366f1" onclick="view='notice_settings';render()">📢 Ticker & Popup</button>
-      <button class="btn dark" onclick="view='portal_settings';render()">✏️ Edit Login Page & Groups</button>
+      <button class="btn dark" onclick="view='portal_settings';render()">✏️ Edit Login Page</button>
     </div>
     <div class="card"><h3 style="margin-bottom:10px">⏳ Pending Orders</h3>${ordersTable(D.orders.filter(o => o.status === 'Pending'))}</div>
     <div class="card"><h3 style="margin-bottom:10px">💰 UTR Payments Waiting</h3>${D.pays.filter(p => p.status === 'Pending').map(p => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><span><b>₹${p.amt}</b> — ${esc(p.uname)} (${esc(p.utr)})</span><button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button></div>`).join('') || '<p style="color:var(--mut)">Koi payment pending nahi</p>'}</div>`;
@@ -453,7 +440,7 @@ function dashView() {
         ${s.badge ? `<span class="tag ON" style="align-self:flex-end">${esc(s.badge)}</span>` : ''}
         <div class="gdsd-row">
           <div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div>
-          <div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.cat || '')}${s.deliveryTime ? ' · ' + esc(s.deliveryTime) : ''}</small></div>
+          <div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.servers || s.cat || '')}${s.deliveryTime ? ' · ' + esc(s.deliveryTime) : ''}</small></div>
         </div>
         <div class="gdsd-foot">
           <span class="gdsd-price">${rupee(fp)}${s.discount ? ` <small style="text-decoration:line-through;color:var(--mut)">${rupee(s.price)}</small>` : ''}</span>
@@ -517,7 +504,10 @@ function serviceDetailView() {
 }
 
 async function submitOrder(id) {
-  const s = D.services.find(x => x.id === id), fp = finalPrice(s);
+  await syncRemote(false); // latest wallet aur service status lekar hi order lein
+  const s = D.services.find(x => x.id === id);
+  if (!s || s.on === false || s.archived) return toast('Ye service abhi available nahi hai');
+  const fp = finalPrice(s);
   if (me.wallet < fp) return toast('Balance kam hai');
   const formData = {};
   for (let i = 0; i < (s.fields || []).length; i++) {
@@ -531,12 +521,12 @@ async function submitOrder(id) {
   const ordId = nextId('ORD', 6);
   D.orders.unshift({ id: ordId, sid: s.id, sname: s.name, uid: me.id, uname: me.u, price: fp, commission: Number(s.commission || 0), formData, status: 'Pending', assignedTo: '', t: now() });
   logActivity('New Order #' + ordId + ' (' + s.name + ')');
-  await syncRemote(true);
+  if (!(await syncRemote(true))) { await syncRemote(false); render(); return toast('Order save nahi hua, dobara try karein'); }
   fetch('/api/notify-admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `⚡ <b>Order #${ordId}</b>\n${s.name} — ₹${fp}\nBy: ${me.u}` }) });
   toast('Order submitted: #' + ordId); view = 'orders'; render();
 }
 
-// ================= SERVICE BUILDER =================
+// ================= COMPLETE SERVICE BUILDER (SCREENSHOT 1 EXACT FORM) =================
 function openSvcEditor(id = null) {
   editingSvcId = id;
   const s = id ? D.services.find(x => x.id === id) : null;
@@ -554,7 +544,7 @@ function openSvcEditor(id = null) {
       $('#sf_cat').value = s.cat || 'manual';
       $('#sf_subcat').value = s.subcat || '';
       $('#sf_acc').value = s.accordionGroup || '';
-      $('#sf_srvlbl').value = s.serverLabel || '';
+      $('#sf_srvlbl').value = s.serverLabel || s.servers || '';
       $('#sf_badge').value = s.badge || '';
       $('#sf_sort').value = s.sortOrder || 100;
       $('#sf_dtime').value = s.deliveryTime || '';
@@ -580,7 +570,7 @@ function manageServicesView() {
       <div><label>Price / Cost (₹)</label><input id="sf_price" type="number" value="0"></div>
       <div><label>Discount (₹)</label><input id="sf_disc" type="number" value="0"></div>
       <div><label>Staff Commission (₹)</label><input id="sf_comm" type="number" value="0"></div>
-      <div><label>Placement</label><select id="sf_place"><option value="main">Main Services Grid</option><option value="quick">Quick Services</option><option value="multi">Multi-Server</option></select></div>
+      <div><label>Placement</label><select id="sf_place"><option value="main">Main Services Grid</option><option value="quick">Quick Services</option><option value="multi">Multi-Server</option><option value="top">Top (purani service)</option><option value="premium">Premium (purani service)</option></select></div>
       <div><label>Filter Category (chip)</label><select id="sf_cat">${(D.categories||[]).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
       <div><label>Subcategory</label><input id="sf_subcat" placeholder="Optional"></div>
       <div><label>Accordion Group (same naam = ek card)</label><input id="sf_acc" placeholder="e.g. RC PDF"></div>
@@ -630,6 +620,7 @@ function manageServicesView() {
         <td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'HIDDEN'}</span></td>
         <td>
           <button class="btn s" onclick="openSvcEditor('${s.id}')">Edit</button>
+          <button class="btn s ${s.on!==false?'dark':'g'}" onclick="toggleSvcOn('${s.id}')">${s.on!==false?'Disable':'Enable'}</button>
           <button class="btn s o" onclick="toggleSvcArchive('${s.id}')">${s.archived?'Restore':'Archive'}</button>
           <button class="btn s r" onclick="deleteSvcSafe('${s.id}')">Delete</button>
         </td>
@@ -663,6 +654,7 @@ function uploadSvcIcon(inp) {
 }
 
 async function saveServiceFull() {
+  if (!me || me.role !== 'admin') return;
   const name = $('#sf_name').value.trim(); if (!name) return toast('Service Name zaroori hai');
   const iurl = $('#sf_iurl').value.trim();
   const obj = {
@@ -701,12 +693,21 @@ async function saveServiceFull() {
   await syncRemote(true); toast('Service save ho gayi!'); render();
 }
 
+async function toggleSvcOn(id) {
+  if (!me || me.role !== 'admin') return;
+  const s = D.services.find(x => x.id === id); if (!s) return;
+  s.on = s.on === false;
+  logActivity((s.on ? 'Enabled' : 'Disabled') + ' service: ' + s.name);
+  await syncRemote(true); toast(s.on ? 'Service ON ho gayi' : 'Service OFF ho gayi'); render();
+}
 async function toggleSvcArchive(id) {
+  if (!me || me.role !== 'admin') return;
   const s = D.services.find(x => x.id === id); if (!s) return;
   s.archived = !s.archived; logActivity((s.archived ? 'Archived' : 'Restored') + ' service: ' + s.name);
   await syncRemote(true); render();
 }
 async function deleteSvcSafe(id) {
+  if (!me || me.role !== 'admin') return;
   if (!confirm('Service delete karein? Purane orders SAFE rahenge.')) return;
   D.services = D.services.filter(x => x.id !== id);
   logActivity('Deleted service: ' + id); await syncRemote(true); render();
@@ -784,19 +785,27 @@ function ordersTable(list) {
 async function assignOrderStaff(oid, sid) { const o = D.orders.find(x => x.id === oid); if (o) { o.assignedTo = sid; logActivity('Assigned #' + oid + ' to ' + sid); await syncRemote(true); toast('Staff assigned'); } }
 function viewOrderData(id) {
   const o = D.orders.find(x => x.id === id); if (!o) return;
-  const rows = Object.entries(o.formData || {}).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${String(v).startsWith('data:') ? `<a class="btn s" href="${v}" download="${esc(k)}">⬇ File</a>` : esc(v)}</td></tr>`).join('');
+  const rows = Object.entries(o.formData || {}).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${(String(v).startsWith('data:') || String(v).startsWith('/files/')) ? `<a class="btn s" href="${v}" download="${esc(k)}">⬇ File</a>` : esc(v)}</td></tr>`).join('');
   $('#appModal').innerHTML = `<div class="overlay" onclick="if(event.target===this)$('#appModal').innerHTML=''"><div class="modal-box"><h3>Order #${o.id}</h3><div class="tw" style="margin:10px 0"><table>${rows}</table></div><button class="btn g" style="width:100%" onclick="$('#appModal').innerHTML=''">Close</button></div></div>`;
 }
 function uploadOrderFile(id, inp) {
   const f = inp.files[0]; if (!f) return;
   const fr = new FileReader(); fr.onload = async () => {
-    const o = D.orders.find(x => x.id === id); o.file = fr.result; o.fname = f.name; o.status = 'Completed';
+    await syncRemote(false); // pehle latest status dekho (double action se bachne ke liye)
+    const o = D.orders.find(x => x.id === id);
+    if (!o || o.status !== 'Pending') { render(); return toast('Ye order pehle hi process ho chuka hai'); }
+    o.file = fr.result; o.fname = f.name; o.status = 'Completed';
     logActivity('Completed #' + id); await syncRemote(true); render(); toast('Order Completed!');
   }; fr.readAsDataURL(f);
 }
+// Purane Staff Desk (legacy patch) ka button isi naam se function call karta hai
+function uploadOrderResult(id, inp) { return uploadOrderFile(id, inp); }
 async function rejectOrder(id) {
   if (!confirm('Reject & refund?')) return;
-  const o = D.orders.find(x => x.id === id), u = D.users.find(x => x.id === o.uid);
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o || o.status !== 'Pending') { render(); return toast('Ye order pehle hi process ho chuka hai'); }
+  const u = D.users.find(x => x.id === o.uid);
   if (u) u.wallet += Number(o.price || 0);
   o.status = 'Rejected'; logActivity('Rejected & refunded #' + id); await syncRemote(true); render(); toast('Refunded!');
 }
@@ -808,7 +817,9 @@ function paymentsView() {
   </table></div></div>`;
 }
 async function verifyPay(id, ok) {
+  await syncRemote(false);
   const p = D.pays.find(x => x.id === id); if (!p) return;
+  if (p.status !== 'Pending') { render(); return toast('Ye payment pehle hi process ho chuki hai'); }
   if (ok) { const u = D.users.find(x => x.id === p.uid); if (u) u.wallet += p.amt; p.status = 'Completed'; } else p.status = 'Rejected';
   logActivity((ok?'Approved':'Rejected') + ' payment ' + id); await syncRemote(true); render();
 }
@@ -835,7 +846,7 @@ async function addStaff() {
   logActivity('Created staff: '+u); await syncRemote(true); render();
 }
 
-// ================= PORTAL, LOGIN PAGE TEXT & GROUP LINKS =================
+// ================= PORTAL, LOGIN PAGE TEXT & PAYMENT SETTINGS =================
 function portalSettingsView() {
   const S = D.settings || {};
   return `<div class="card" style="max-width:720px">
@@ -845,14 +856,6 @@ function portalSettingsView() {
       <div><label>Merchant UPI ID</label><input id="s_upi" value="${esc(S.upi||'')}"></div>
     </div>
     <label>Subtitle</label><input id="s_sub" value="${esc(S.sub||'')}">
-
-    <hr style="margin:14px 0;border:0;border-top:1px dashed var(--border)">
-    <h4>📲 Join Group Links (Login Page par buttons dikhenge)</h4>
-    <div class="two">
-      <div><label>Telegram Group Link</label><input id="lp_tg" value="${esc(S.tgGroupLink||'')}" placeholder="https://t.me/yourgroup"></div>
-      <div><label>WhatsApp Group Link</label><input id="lp_wa" value="${esc(S.waLink||'')}" placeholder="https://chat.whatsapp.com/..."></div>
-    </div>
-
     <hr style="margin:14px 0;border:0;border-top:1px dashed var(--border)">
     <h4>✏️ Login Page Text Editor (Direct Control)</h4>
     <div class="two">
@@ -861,22 +864,18 @@ function portalSettingsView() {
       <div><label>Login Heading</label><input id="lp_head" value="${esc(S.loginHeading||'👤 Member Login')}"></div>
       <div><label>Login Subtext</label><input id="lp_sub" value="${esc(S.loginSub||'Apne Customer Account me Login Karein')}"></div>
     </div>
-    <label>Trust Box Message</label>
-    <input id="lp_trust" value="${esc(S.loginTrust||'Aapka paisa aur data surakshit — har order ka live status aur reject hone par instant auto refund.')}">
     <label>Feature Pills (ek line = ek pill)</label>
     <textarea id="lp_pills" rows="4">${esc(S.loginPills||'')}</textarea>
-    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal, Login & Group Settings</button>
+    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal & Login Settings</button>
   </div>`;
 }
 async function savePortalSettings() {
   const S = D.settings;
   S.title = $('#s_tit').value.trim(); S.upi = $('#s_upi').value.trim(); S.sub = $('#s_sub').value.trim();
-  S.tgGroupLink = $('#lp_tg').value.trim(); S.waLink = $('#lp_wa').value.trim();
   S.loginTag = $('#lp_tag').value.trim(); S.loginWelcome = $('#lp_wel').value.trim();
   S.loginHeading = $('#lp_head').value.trim(); S.loginSub = $('#lp_sub').value.trim();
-  S.loginTrust = $('#lp_trust').value.trim();
   S.loginPills = $('#lp_pills').value;
-  logActivity('Updated Portal, Login Page & Group Links'); await syncRemote(true); toast('Settings Saved!'); render();
+  logActivity('Updated Portal & Login Page texts'); await syncRemote(true); toast('Settings Saved!'); render();
 }
 
 function noticeSettingsView() {
@@ -891,12 +890,11 @@ function noticeSettingsView() {
 }
 function alertsSettingsView() {
   const S = D.settings || {};
-  return `<div class="card" style="max-width:600px"><h3>🔔 Telegram / WhatsApp Alerts & Group Links</h3>
+  return `<div class="card" style="max-width:600px"><h3>🔔 Telegram / WhatsApp Alerts</h3>
     <label>Telegram Bot Token</label><input id="a_tok" value="${esc(S.tgBotToken||'')}">
     <label>Telegram Chat ID</label><input id="a_cid" value="${esc(S.tgChatId||'')}">
-    <label>Telegram Group Link</label><input id="a_tgg" value="${esc(S.tgGroupLink||'')}" placeholder="https://t.me/yourgroup">
-    <label>WhatsApp Group Link</label><input id="a_wa" value="${esc(S.waLink||'')}" placeholder="https://chat.whatsapp.com/...">
-    <button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value.trim();D.settings.tgChatId=$('#a_cid').value.trim();D.settings.tgGroupLink=$('#a_tgg').value.trim();D.settings.waLink=$('#a_wa').value.trim();syncRemote(true);toast('Alerts & Links Saved!')">Save Alerts & Links</button>
+    <label>WhatsApp Support Link</label><input id="a_wa" value="${esc(S.waLink||'')}">
+    <button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value.trim();D.settings.tgChatId=$('#a_cid').value.trim();D.settings.waLink=$('#a_wa').value.trim();syncRemote(true);toast('Alerts Saved!')">Save Alerts</button>
   </div>`;
 }
 
