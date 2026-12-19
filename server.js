@@ -67,7 +67,7 @@ function persist() {
 
 // ================= v3.1 ADDITIONS (safe merge, file storage, legacy migration) =================
 const FILES_DIR = path.join(DATA_DIR, 'files');
-const EXTERNALIZE_MIN = 20000; // sirf bade base64 data (approx 15KB+) alag file me jayenge
+const EXTERNALIZE_MIN = 20000;
 const MIME_EXT = {
   'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png',
   'image/webp': 'webp', 'image/gif': 'gif', 'application/zip': 'zip', 'text/plain': 'txt',
@@ -81,7 +81,6 @@ const EXT_MIME = {
   bin: 'application/octet-stream'
 };
 
-// Bade data: URL ko disk file me save karke '/files/<sha256>.<ext>' link se replace karta hai.
 function externalizeValue(v) {
   if (typeof v !== 'string' || v.length < EXTERNALIZE_MIN || v.slice(0, 5) !== 'data:') return v;
   try {
@@ -100,7 +99,7 @@ function externalizeValue(v) {
     }
     return '/files/' + name;
   } catch (e) {
-    return v; // koi bhi error ho to purana data jaisa tha waisa hi rahega
+    return v;
   }
 }
 function externalizeState(st) {
@@ -119,7 +118,6 @@ function externalizeState(st) {
   return changed;
 }
 
-// Purane settings.customCss/Html/Js ko Live Patch rows me ek baar migrate karta hai (settings me original bacha rehta hai)
 function migrateLegacyPatches(st) {
   if (!st.migrations) st.migrations = {};
   if (st.migrations.legacyPatches) return false;
@@ -145,8 +143,51 @@ function migrateLegacyPatches(st) {
   return true;
 }
 
-// ---- Safe 3-way merge: purana (stale) tab/user ka save kisi ka order, payment ya wallet overwrite na kare ----
-const snaps = new Map(); // rev -> us waqt ka snapshot
+// Auto-add LL EXAM ADVANCE (SRV0009, ₹60) sirf ek baar (admin edit overwrite nahi hoga)
+function ensureAdvanceService(st) {
+  if (!st.services) st.services = [];
+  if (!st.migrations) st.migrations = {};
+  if (st.migrations.addedSrv0009) return false;
+  st.migrations.addedSrv0009 = true;
+  if (st.services.some(s => s && s.id === 'SRV0009')) return true;
+  st.services.push({
+    id: 'SRV0009',
+    name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
+    price: 60,
+    discount: 0,
+    commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
+    cat: 'exam',
+    placement: 'main',
+    serverLabel: 'SUPER FAST SERVER — AUTO',
+    badge: 'FAST',
+    sortOrder: 1,
+    deliveryTime: '10 Min',
+    desc: 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
+    on: true,
+    visCust: true,
+    visStaff: true,
+    archived: false,
+    fields: [
+      { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
+      { label: 'Password', type: 'text', placeholder: 'JAISE AB12CD', req: true },
+      { label: 'Date Of Birth', type: 'text', placeholder: 'DD-MM-YYYY', req: true },
+      { label: 'State', type: 'dropdown', opts: '-- State chuniye --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true },
+      { label: 'Applicant ki Passport Size Photo', type: 'file', req: true },
+      { label: 'Message', type: 'text', placeholder: 'Admin ko dikhega', req: false }
+    ],
+    instructions: [
+      '9, 10 ya 11 digit ka Application Number sahi dalein.',
+      'SMS me aaya 6 character ka Password dalein.',
+      '01011990 type karein — apne aap 01-01-1990 ho jayega.',
+      'Saaf passport size photo (JPG / PNG / GIF / PDF, 1 MB tak) upload karein.',
+      'Reject hone par poora paisa turant wallet me wapas aa jayega.'
+    ]
+  });
+  return true;
+}
+
+const snaps = new Map();
 const hh = o => crypto.createHash('md5').update(JSON.stringify(o)).digest('hex');
 function takeSnap(st) {
   const s = { users: {}, wallets: {}, services: {}, orders: {}, pays: {}, complaints: {}, patches: {},
@@ -174,7 +215,7 @@ function mergeStale(inc, base) {
   const seq = Object.assign({}, state.seq || {});
   Object.keys(inc.seq || {}).forEach(k => { seq[k] = Math.max(Number(seq[k] || 1), Number(inc.seq[k] || 1)); });
   const takeId = (prefix, pad) => { const n = Number(seq[prefix] || 1); seq[prefix] = n + 1; return prefix + String(n).padStart(pad, '0'); };
-  const undo = {}; // uid -> jo wallet change dobara lagne se rokna hai
+  const undo = {};
 
   function mergeRecords(col, prepend, onConflict) {
     const baseC = base[col] || {};
@@ -184,27 +225,26 @@ function mergeStale(inc, base) {
     const mine = [];
     (inc[col] || []).forEach(it => {
       const b = baseC[it.id], s = srvMap.get(it.id);
-      if (!b) { // writer ne naya item banaya
+      if (!b) {
         if (s) {
           if (hh(s) === hh(it)) { incIds.add(it.id); mine.push(s); return; }
           const f = ID_FMT[col];
-          mine.push(Object.assign({}, it, { id: takeId(f[0], f[1]) })); // id collision -> nayi id
+          mine.push(Object.assign({}, it, { id: takeId(f[0], f[1]) }));
           return;
         }
         incIds.add(it.id); mine.push(it); return;
       }
       incIds.add(it.id);
-      if (!s) return; // server par delete ho chuka hai
+      if (!s) return;
       const wChanged = hh(it) !== b.h, sChanged = hh(s) !== b.h;
       if (!wChanged) mine.push(s);
       else if (!sChanged) mine.push(it);
       else mine.push(onConflict ? onConflict(it, s, b) : it);
     });
-    const added = srvList.filter(s => !incIds.has(s.id) && !baseC[s.id]); // doosron ne jo naye add kiye
+    const added = srvList.filter(s => !incIds.has(s.id) && !baseC[s.id]);
     return prepend ? added.concat(mine) : mine.concat(added);
   }
 
-  // Order/payment: agar server par status pehle hi badal chuka hai to writer ka dobara refund/credit cancel karo
   out.orders = mergeRecords('orders', true, (w, s, b) => {
     if (s.status === b.st) return w;
     if (w.status === 'Rejected' && b.st === 'Pending') undo[w.uid] = (undo[w.uid] || 0) + Number(w.price || 0);
@@ -219,7 +259,6 @@ function mergeStale(inc, base) {
   out.patches = mergeRecords('patches', true);
   out.services = mergeRecords('services', false);
 
-  // Users: field-level merge + wallet ka delta merge (server ke Razorpay credits kabhi overwrite nahi honge)
   const srvU = new Map((state.users || []).map(u => [u.id, u]));
   const incU = new Set();
   const users = [];
@@ -246,7 +285,6 @@ function mergeStale(inc, base) {
   (state.users || []).forEach(su => { if (!incU.has(su.id) && base.users[su.id] === undefined) users.push(su); });
   out.users = users;
 
-  // Settings / categories: sirf tab writer ka lein jab server par unke baad change na hua ho
   const pick = (key, baseJson, dflt) => {
     const iJ = JSON.stringify(inc[key] || dflt), sJ = JSON.stringify(state[key] || dflt);
     if (iJ === baseJson) return state[key];
@@ -257,7 +295,6 @@ function mergeStale(inc, base) {
   const cats = pick('categories', base.categories, []);
   if (cats === undefined) delete out.categories; else out.categories = cats;
 
-  // Logs: dono ke union (duplicate hata ke), max 150
   const seen = new Set(), logs = [];
   (inc.logs || []).concat(state.logs || []).forEach(l => {
     const k = l && (l.t + '|' + l.by + '|' + l.action);
@@ -284,10 +321,11 @@ function startupMigrations() {
     if (!state.seq) { state.seq = {}; changed = true; }
     ['CUS', 'STF', 'SRV', 'ORD', 'PAY', 'TKT', 'PTC'].forEach(k => { if (!state.seq[k]) { state.seq[k] = 1; changed = true; } });
     if (migrateLegacyPatches(state)) changed = true;
+    if (ensureAdvanceService(state)) changed = true;
     const hadBlobs = (state.orders || []).some(o => o && ((typeof o.file === 'string' && o.file.slice(0, 5) === 'data:') ||
       Object.values(o.formData || {}).some(v => typeof v === 'string' && v.slice(0, 5) === 'data:')));
     if (hadBlobs && fs.existsSync(FILE) && !fs.existsSync(FILE + '.premigrate')) {
-      fs.copyFileSync(FILE, FILE + '.premigrate'); // purana poora data.json safe backup
+      fs.copyFileSync(FILE, FILE + '.premigrate');
     }
     if (externalizeState(state)) changed = true;
     if (changed) { rev++; persist(); console.log('Startup migration saved. Rev:', rev); }
@@ -349,7 +387,6 @@ http.createServer((req, res) => {
   if (url === '/api/rev' && req.method === 'GET') return send(res, 200, { rev, rzpReady: !!rzp });
   if (url === '/api/state' && req.method === 'GET') { recordSnap(); return send(res, 200, { rev, rzpReady: !!rzp, data: state }); }
 
-  // Telegram Notification (v3.1: length limit + rate limit)
   if (url === '/api/notify-admin' && req.method === 'POST') {
     return readBody(req, res, j => {
       if (!notifyAllowed()) return send(res, 429, { error: 'Too many alerts, thodi der baad try karein' });
@@ -398,7 +435,6 @@ http.createServer((req, res) => {
       const user = (state.users || []).find(u => u.id === uid);
       if (!user) return send(res, 404, { error: 'User not found' });
 
-      // Duplicate protection
       if ((state.pays || []).some(p => p.utr === razorpay_payment_id)) {
         return send(res, 200, { ok: true, wallet: user.wallet, duplicate: true });
       }
@@ -437,14 +473,12 @@ http.createServer((req, res) => {
       const baseRev = Number(body.baseRev || 0);
       let merged = false;
       if (baseRev && baseRev !== rev) {
-        // Purana (stale) save: 3-way merge, taaki wallet/orders/payments overwrite na hon
         const base = snaps.get(baseRev);
         if (!base) return send(res, 409, { error: 'stale', rev });
         try { state = mergeStale(d, base); merged = true; }
         catch (e) { state = prevState; return send(res, 409, { error: 'merge failed', rev }); }
       } else {
         state = d;
-        // naye keys (jaise migrations) purane state se carry forward
         Object.keys(prevState || {}).forEach(k => { if (state[k] === undefined) state[k] = prevState[k]; });
       }
       if (!state.patches) state.patches = [];
@@ -456,7 +490,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // Static Files
   const serveFile = (filePath, contentType) => {
     if (fs.existsSync(filePath)) {
       res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
@@ -465,7 +498,6 @@ http.createServer((req, res) => {
     res.writeHead(404); res.end('Not found');
   };
 
-  // v3.1: externalized uploaded/result files (name = sha256, guess nahi ho sakta)
   if (url.indexOf('/files/') === 0 && req.method === 'GET') {
     const name = url.slice(7);
     if (!/^[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(name)) { res.writeHead(404); return res.end('Not found'); }
