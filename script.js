@@ -163,7 +163,7 @@ const nextId = (prefix, pad = 4) => {
 async function init() {
   await syncRemote(false);
   const sid = sessionStorage.getItem('pp_me');
-  if (sid) me = D.users.find(u => u.id === sid) || null;
+  if (sid && Array.isArray(D.users)) me = D.users.find(u => u.id === sid) || null;
   render();
   checkPopup();
 }
@@ -191,7 +191,7 @@ window.addEventListener('keydown', e => {
 });
 
 function openSearchModal() {
-  const list = D.services.filter(s => s.on !== false && !s.archived);
+  const list = D.services.filter(s => s.on && !s.archived);
   $('#searchModal').innerHTML = `
   <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
     <div class="modal-box">
@@ -208,42 +208,28 @@ function openSearchModal() {
 }
 function filterSearchModal(q) {
   const k = (q || '').toLowerCase().trim();
-  const list = D.services.filter(s => s.on !== false && !s.archived && s.name.toLowerCase().includes(k));
+  const list = D.services.filter(s => s.on && !s.archived && s.name.toLowerCase().includes(k));
   const box = $('#sm_list');
   if (box) box.innerHTML = list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:#16a34a;font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('') || '<p style="padding:12px;color:var(--mut);text-align:center">Koi service nahi mili</p>';
 }
 
 const finalPrice = s => Math.max(0, Number(s.price || 0) - Number(s.discount || 0));
 
-function svcIconHtml(s) {
-  return s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:'))
-    ? `<img src="${s.icon}" alt="">`
-    : esc(s.icon || '📄');
-}
-
-function liveWorkFeedHtml() {
-  const rec = (D.orders || []).slice(0, 3);
-  if (!rec.length) return '';
-  return `
-  <div class="sec-head"><span>🟢 Live Recent Activity</span></div>
-  <div class="nlf">
-    ${rec.map(o => {
-      const raw = (o.formData && (o.formData['Application Number'] || o.formData['EPIC Number'])) || o.id || '';
-      const s = String(raw);
-      const masked = s.length > 6 ? s.slice(0, 3) + 'XXX' + s.slice(-3) : s;
-      const cls = o.status === 'Completed' ? 'ok' : (o.status === 'Rejected' ? 'no' : 'pd');
-      return `<div class="nlf-c" onclick="openServiceDetail('${o.sid}')">
-        <div class="nlf-h"><span>${esc((o.sname || 'SERVICE').slice(0, 22).toUpperCase())}</span><span class="nlf-live"><i></i>LIVE</span></div>
-        <div class="nlf-no">${esc(masked)}</div>
-        <div class="nlf-st"><span class="nlf-pill ${cls}">● ${esc(o.status.toUpperCase())}</span><span style="color:#94a3b8">${esc(String(o.t || '').split(',')[0])}</span></div>
-      </div>`;
-    }).join('')}
-  </div>`;
-}
-
 function render() {
-  $('#root').innerHTML = me ? shell(getViewContent()) : authView();
-  applyAllPatches();
+  const root = $('#root');
+  if (!root) return;
+  try {
+    root.innerHTML = me ? shell(getViewContent()) : authView();
+    applyAllPatches();
+  } catch (err) {
+    console.error('Render crash:', err);
+    root.innerHTML = `
+      <div class="card" style="max-width:520px;margin:40px auto;text-align:center">
+        <h3>⚠️ Portal Load Issue</h3>
+        <p style="color:var(--mut);margin:8px 0 14px">${esc(err && err.message ? err.message : 'Unexpected UI error')}</p>
+        <button class="btn g" onclick="sessionStorage.removeItem('pp_me');sessionStorage.removeItem('pp_popup_seen');location.reload()">Reset Session & Reload</button>
+      </div>`;
+  }
 }
 
 function authView() {
@@ -439,80 +425,34 @@ function dashView() {
       <button class="btn o" onclick="view='payments';render()">💰 UTR Queue</button>
       <button class="btn g" onclick="view='alerts_settings';render()">🔔 Alerts</button>
       <button class="btn" style="background:#6366f1" onclick="view='notice_settings';render()">📢 Ticker & Popup</button>
-      <button class="btn" style="background:#0ea5e9" onclick="view='patches';render()">💻 Live Code / CSS</button>
       <button class="btn dark" onclick="view='portal_settings';render()">✏️ Edit Login Page</button>
     </div>
     <div class="card"><h3 style="margin-bottom:10px">⏳ Pending Orders</h3>${ordersTable(D.orders.filter(o => o.status === 'Pending'))}</div>
     <div class="card"><h3 style="margin-bottom:10px">💰 UTR Payments Waiting</h3>${D.pays.filter(p => p.status === 'Pending').map(p => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><span><b>₹${p.amt}</b> — ${esc(p.uname)} (${esc(p.utr)})</span><button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button></div>`).join('') || '<p style="color:var(--mut)">Koi payment pending nahi</p>'}</div>`;
   }
 
-  const marqueeList = D.services.filter(s => !s.archived && s.on !== false && s.showInMarquee);
-  const banners = list.filter(s => s.cardStyle === 'banner');
-  const tiles = list.filter(s => s.cardStyle === 'tile');
-  const normals = list.filter(s => !s.cardStyle || s.cardStyle === 'normal');
-
   return `${dashStats()}
   <div class="jkt-row"><div class="jkt-lab">🔍 SEARCH</div><div class="jss-box" onclick="openSearchModal()"><i class="fas fa-search"></i><span>Yahan service ka naam dhoondhein...</span><kbd>Ctrl K</kbd></div></div>
-
-  ${marqueeList.length ? `
-  <div class="jkt-row">
-    <div class="jkt-lab hot">🔥 POPULAR</div>
-    <div class="jkt-mq"><div class="jkt-track">
-      ${[...marqueeList, ...marqueeList].map(s => `<span class="jkt-s" style="--sc:${esc(s.badgeColor || '#2563eb')}" onclick="openServiceDetail('${s.id}')"><span class="jkt-dot">⚡</span>${esc(s.name)}</span>`).join('')}
-    </div></div>
-  </div>` : ''}
-
   <div class="asv-chips">
     <button class="asv-chip ${curCat==='all'?'on':''}" onclick="curCat='all';render()">⚡ Sabhi</button>
     ${(D.categories||[]).map(c => `<button class="asv-chip ${curCat===c.id?'on':''}" onclick="curCat='${esc(c.id)}';render()">${esc(c.icon||'📁')} ${esc(c.name)}</button>`).join('')}
   </div>
-
-  ${banners.length ? `
-  <div class="sec-head"><span>⭐ Featured / Advance Services</span></div>
-  <div class="advd-grid">
-    ${banners.map(s => `<div class="advd-card" style="--ac:${esc(s.badgeColor || '#2563eb')}" onclick="openServiceDetail('${s.id}')">
-      <div class="advd-ic">${svcIconHtml(s)}</div>
-      <div style="min-width:0">
-        <h4>${esc(s.name)}</h4>
-        <small>${esc(s.serverLabel || s.deliveryTime || 'Instant Service')}</small>
-      </div>
-      <div class="advd-price">${rupee(finalPrice(s))}</div>
-    </div>`).join('')}
-  </div>` : ''}
-
-  ${tiles.length ? `
-  <div class="sec-head"><span>⚡ Xpress Services (${tiles.length})</span></div>
-  <div class="xs-grid">
-    ${tiles.map(s => `<div class="xs-tile" style="--ac:${esc(s.badgeColor || '#2563eb')}" onclick="openServiceDetail('${s.id}')">
-      ${s.badge ? `<span class="xs-b ${s.badgeBlink ? 'blink' : ''}">${esc(s.badge)}</span>` : ''}
-      <div class="xs-ic">${svcIconHtml(s)}</div>
-      <div class="xs-n">${esc(s.name)}</div>
-      <div class="xs-p">${rupee(finalPrice(s))}</div>
-    </div>`).join('')}
-  </div>` : ''}
-
-  ${normals.length ? `
-  <div class="sec-head"><span>📌 Services</span></div>
   <div class="gdsd-grid">
-    ${normals.map(s => {
+    ${list.map(s => {
       const fp = finalPrice(s);
-      const bColor = s.badgeColor || '#16a34a';
-      return `<div class="gdsd-card" style="--ac:${esc(bColor)}" onclick="openServiceDetail('${s.id}')">
-        ${s.badge ? `<span class="tag ${s.badgeBlink ? 'blink' : ''}" style="align-self:flex-end;background:${esc(bColor)};color:#fff">${esc(s.badge)}</span>` : ''}
+      return `<div class="gdsd-card" onclick="openServiceDetail('${s.id}')">
+        ${s.badge ? `<span class="tag ON" style="align-self:flex-end">${esc(s.badge)}</span>` : ''}
         <div class="gdsd-row">
-          <div class="gdsd-ico">${svcIconHtml(s)}</div>
+          <div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div>
           <div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.servers || s.cat || '')}${s.deliveryTime ? ' · ' + esc(s.deliveryTime) : ''}</small></div>
         </div>
         <div class="gdsd-foot">
           <span class="gdsd-price">${rupee(fp)}${s.discount ? ` <small style="text-decoration:line-through;color:var(--mut)">${rupee(s.price)}</small>` : ''}</span>
-          <span class="btn s" style="background:${esc(bColor)}">Apply →</span>
+          <span class="btn s">Apply →</span>
         </div>
       </div>`;
-    }).join('')}
-  </div>` : ''}
-
-  ${!banners.length && !tiles.length && !normals.length ? '<div class="card" style="text-align:center">Koi service nahi mili</div>' : ''}
-  ${liveWorkFeedHtml()}
+    }).join('') || '<div class="card" style="grid-column:1/-1;text-align:center">Koi service nahi mili</div>'}
+  </div>
   <div class="card"><h3 style="margin-bottom:10px">Recent Orders</h3>${ordersTable(myOrders().slice(0, 6))}</div>`;
 }
 
@@ -642,34 +582,30 @@ function openSvcEditor(id = null) {
   svcFormIconData = s ? (s.icon || '📄') : '📄';
   view = 'manage_services';
   render();
-  setTimeout(() => {
-    renderSvcFormFields();
-    if (!s) return;
-    $('#sf_name').value = s.name || '';
-    $('#sf_price').value = s.price || 0;
-    $('#sf_disc').value = s.discount || 0;
-    $('#sf_comm').value = s.commission || 0;
-    $('#sf_place').value = s.placement || 'main';
-    $('#sf_cat').value = s.cat || 'manual';
-    $('#sf_subcat').value = s.subcat || '';
-    $('#sf_acc').value = s.accordionGroup || '';
-    $('#sf_srvlbl').value = s.serverLabel || s.servers || '';
-    $('#sf_badge').value = s.badge || '';
-    $('#sf_style').value = s.cardStyle || 'normal';
-    $('#sf_bcol').value = s.badgeColor || '#2563eb';
-    $('#sf_bblink').checked = !!s.badgeBlink;
-    $('#sf_marq').checked = !!s.showInMarquee;
-    $('#sf_sort').value = s.sortOrder || 100;
-    $('#sf_dtime').value = s.deliveryTime || '';
-    $('#sf_emoji').value = (s.icon && !s.icon.startsWith('http') && !s.icon.startsWith('data:')) ? s.icon : '📄';
-    $('#sf_iurl').value = (s.icon && s.icon.startsWith('http')) ? s.icon : '';
-    $('#sf_desc').value = s.desc || '';
-    $('#sf_fb').value = (s.fallbackUrls || []).join('\n');
-    $('#sf_inst').value = (s.instructions || []).join('\n');
-    $('#sf_on').checked = s.on !== false;
-    $('#sf_vc').checked = s.visCust !== false;
-    $('#sf_vs').checked = s.visStaff !== false;
-  }, 30);
+  if (s) {
+    setTimeout(() => {
+      $('#sf_name').value = s.name || '';
+      $('#sf_price').value = s.price || 0;
+      $('#sf_disc').value = s.discount || 0;
+      $('#sf_comm').value = s.commission || 0;
+      $('#sf_place').value = s.placement || 'main';
+      $('#sf_cat').value = s.cat || 'manual';
+      $('#sf_subcat').value = s.subcat || '';
+      $('#sf_acc').value = s.accordionGroup || '';
+      $('#sf_srvlbl').value = s.serverLabel || s.servers || '';
+      $('#sf_badge').value = s.badge || '';
+      $('#sf_sort').value = s.sortOrder || 100;
+      $('#sf_dtime').value = s.deliveryTime || '';
+      $('#sf_emoji').value = (s.icon && !s.icon.startsWith('http') && !s.icon.startsWith('data:')) ? s.icon : '📄';
+      $('#sf_iurl').value = (s.icon && s.icon.startsWith('http')) ? s.icon : '';
+      $('#sf_desc').value = s.desc || '';
+      $('#sf_fb').value = (s.fallbackUrls || []).join('\n');
+      $('#sf_inst').value = (s.instructions || []).join('\n');
+      $('#sf_on').checked = s.on !== false;
+      $('#sf_vc').checked = s.visCust !== false;
+      $('#sf_vs').checked = s.visStaff !== false;
+    }, 30);
+  }
 }
 
 function manageServicesView() {
@@ -688,8 +624,6 @@ function manageServicesView() {
       <div><label>Accordion Group (same naam = ek card)</label><input id="sf_acc" placeholder="e.g. RC PDF"></div>
       <div><label>Server Label</label><input id="sf_srvlbl" placeholder="e.g. Server 2 / HD / OTP"></div>
       <div><label>Badge</label><select id="sf_badge"><option value="">(none)</option><option value="NEW">NEW</option><option value="HOT">HOT</option><option value="LIVE">LIVE</option><option value="FAST">FAST</option></select></div>
-      <div><label>Card Layout Style</label><select id="sf_style"><option value="normal">Normal Card</option><option value="tile">Xpress Mini Tile</option><option value="banner">Featured Highlight Banner</option></select></div>
-      <div><label>Accent / Badge Color</label><input id="sf_bcol" type="color" value="#2563eb"></div>
       <div><label>Sort Order</label><input id="sf_sort" type="number" value="100"></div>
       <div><label>Delivery Time</label><input id="sf_dtime" placeholder="e.g. 10 Min / Instant"></div>
       <div><label>Emoji Icon</label><input id="sf_emoji" value="📄"></div>
@@ -714,8 +648,6 @@ function manageServicesView() {
       <label><input type="checkbox" id="sf_on" checked style="width:auto"> Service ON</label>
       <label><input type="checkbox" id="sf_vc" checked style="width:auto"> Customer ko dikhe</label>
       <label><input type="checkbox" id="sf_vs" checked style="width:auto"> Staff ko dikhe</label>
-      <label><input type="checkbox" id="sf_bblink" style="width:auto"> Badge Blink</label>
-      <label><input type="checkbox" id="sf_marq" style="width:auto"> Popular Marquee me dikhao</label>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       ${editingSvcId ? `<button class="btn dark" onclick="editingSvcId=null;svcFormFields=[];render()">Cancel</button>` : ''}
@@ -729,9 +661,9 @@ function manageServicesView() {
       <button class="btn s dark" onclick="showArchivedSvc=!showArchivedSvc;render()">${showArchivedSvc ? 'Active Dekhein' : 'Archived Dekhein'}</button>
     </div>
     <div class="tw"><table>
-      <tr><th>ID</th><th>Name</th><th>Style</th><th>Cat</th><th>Price</th><th>Status</th><th>Action</th></tr>
+      <tr><th>ID</th><th>Name</th><th>Cat</th><th>Price</th><th>Status</th><th>Action</th></tr>
       ${list.map(s => `<tr>
-        <td><b>${s.id}</b></td><td>${esc(s.name)}</td><td><span class="tag">${esc((s.cardStyle||'normal').toUpperCase())}</span></td><td>${esc(s.cat||'')}</td>
+        <td><b>${s.id}</b></td><td>${esc(s.name)}</td><td>${esc(s.cat||'')}</td>
         <td>${rupee(finalPrice(s))}</td>
         <td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'HIDDEN'}</span></td>
         <td>
@@ -785,10 +717,6 @@ async function saveServiceFull() {
     accordionGroup: $('#sf_acc').value.trim(),
     serverLabel: $('#sf_srvlbl').value.trim(),
     badge: $('#sf_badge').value,
-    cardStyle: $('#sf_style').value || 'normal',
-    badgeColor: $('#sf_bcol').value || '#2563eb',
-    badgeBlink: $('#sf_bblink').checked,
-    showInMarquee: $('#sf_marq').checked,
     sortOrder: Number($('#sf_sort').value || 100),
     deliveryTime: $('#sf_dtime').value.trim(),
     icon: iurl || (svcFormIconData && svcFormIconData.startsWith('data:') ? svcFormIconData : ($('#sf_emoji').value.trim() || '📄')),
@@ -982,4 +910,85 @@ function portalSettingsView() {
     </div>
     <label>Feature Pills (ek line = ek pill)</label>
     <textarea id="lp_pills" rows="4">${esc(S.loginPills||'')}</textarea>
-    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal & Login
+    <button class="btn g" style="width:100%;margin-top:12px" onclick="savePortalSettings()">💾 Save Portal & Login Settings</button>
+  </div>`;
+}
+async function savePortalSettings() {
+  const S = D.settings;
+  S.title = $('#s_tit').value.trim(); S.upi = $('#s_upi').value.trim(); S.sub = $('#s_sub').value.trim();
+  S.loginTag = $('#lp_tag').value.trim(); S.loginWelcome = $('#lp_wel').value.trim();
+  S.loginHeading = $('#lp_head').value.trim(); S.loginSub = $('#lp_sub').value.trim();
+  S.loginPills = $('#lp_pills').value;
+  logActivity('Updated Portal & Login Page texts'); await syncRemote(true); toast('Settings Saved!'); render();
+}
+
+function noticeSettingsView() {
+  const S = D.settings || {};
+  return `<div class="card" style="max-width:600px"><h3>📢 Ticker & Popup Notice</h3>
+    <label>Top Notice Ticker</label><input id="n_tic" value="${esc(S.notice||'')}">
+    <label><input type="checkbox" id="n_on" ${S.popupActive?'checked':''} style="width:auto"> Enable Dashboard Popup</label>
+    <label>Popup Title</label><input id="n_t" value="${esc(S.popupTitle||'')}">
+    <label>Popup Message</label><textarea id="n_m" rows="3">${esc(S.popupMsg||'')}</textarea>
+    <button class="btn g" style="margin-top:10px" onclick="D.settings.notice=$('#n_tic').value;D.settings.popupActive=$('#n_on').checked;D.settings.popupTitle=$('#n_t').value;D.settings.popupMsg=$('#n_m').value;syncRemote(true);toast('Notice Updated!');render()">Save Notice</button>
+  </div>`;
+}
+function alertsSettingsView() {
+  const S = D.settings || {};
+  return `<div class="card" style="max-width:600px"><h3>🔔 Telegram / WhatsApp Alerts</h3>
+    <label>Telegram Bot Token</label><input id="a_tok" value="${esc(S.tgBotToken||'')}">
+    <label>Telegram Chat ID</label><input id="a_cid" value="${esc(S.tgChatId||'')}">
+    <label>WhatsApp Support Link</label><input id="a_wa" value="${esc(S.waLink||'')}">
+    <button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value.trim();D.settings.tgChatId=$('#a_cid').value.trim();D.settings.waLink=$('#a_wa').value.trim();syncRemote(true);toast('Alerts Saved!')">Save Alerts</button>
+  </div>`;
+}
+
+function patchesView() {
+  const list = D.patches || [];
+  return `<div class="card">
+    <h3>💻 Live Code & CSS Customizer (Saved Row System)</h3>
+    <p style="font-size:12px;color:var(--mut);margin-bottom:10px">Har change ek alag <b>Row</b> me save hota hai. Jab tak OFF/Delete nahi karenge, portal par hamesha apply rahega.</p>
+    <div class="two">
+      <div><label>Patch Name</label><input id="pt_name" placeholder="e.g. Green Header"></div>
+      <div><label>Type</label><select id="pt_type"><option value="css">CSS</option><option value="html">HTML</option><option value="js">JS</option></select></div>
+      <div><label>HTML Placement</label><select id="pt_pos"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+    </div>
+    <label>Code</label><textarea id="pt_code" class="ide-box" placeholder="CSS / HTML / JS code paste karein..."></textarea>
+    <button class="btn g" style="width:100%;margin-top:10px" onclick="addPatchRow()">💾 Save & Apply Patch Row</button>
+  </div>
+  <div class="card"><h3>Saved Patch Rows (${list.length})</h3><div class="tw"><table>
+    <tr><th>ID</th><th>Name</th><th>Type</th><th>Status</th><th>Action</th></tr>
+    ${list.map((p,i)=>`<tr><td><b>${p.id}</b></td><td>${esc(p.name)}</td><td><span class="tag">${esc(p.type.toUpperCase())}</span></td><td><span class="tag ${p.enabled!==false?'ON':'OFF'}">${p.enabled!==false?'ACTIVE':'OFF'}</span></td>
+    <td><button class="btn s ${p.enabled!==false?'o':'g'}" onclick="D.patches[${i}].enabled=D.patches[${i}].enabled===false;syncRemote(true);render()">${p.enabled!==false?'OFF':'ON'}</button> <button class="btn s r" onclick="D.patches.splice(${i},1);syncRemote(true);render()">Delete</button></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut)">No saved patches</td></tr>'}
+  </table></div></div>`;
+}
+async function addPatchRow() {
+  const name=$('#pt_name').value.trim(), type=$('#pt_type').value, placement=$('#pt_pos').value, code=$('#pt_code').value;
+  if (!name || !code.trim()) return toast('Name aur Code zaroori hai');
+  if (type === 'js') { try { new Function(code); } catch (e) { return toast('JS Error: ' + e.message); } }
+  D.patches.unshift({ id: nextId('PTC',3), name, type, placement, code, enabled: true, t: now() });
+  logActivity('Added patch: ' + name); await syncRemote(true); toast('Patch saved & applied!'); render();
+}
+
+function logsView() {
+  return `<div class="card"><h3>🧾 Activity Logs</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Action</th></tr>${(D.logs||[]).map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No logs yet</td></tr>'}</table></div></div>`;
+}
+function complaintsView() {
+  const isAdmin = me.role === 'admin', list = isAdmin ? D.complaints : D.complaints.filter(c => c.uid === me.id);
+  return `${!isAdmin?`<div class="card"><h3>Nayi Complaint</h3><input id="cp_s" placeholder="Subject" style="margin-bottom:6px"><textarea id="cp_m" rows="2" placeholder="Message"></textarea><button class="btn" style="margin-top:6px" onclick="D.complaints.unshift({id:nextId('TKT',3),uid:me.id,uname:me.u,sub:$('#cp_s').value,msg:$('#cp_m').value,status:'Open',t:now()});syncRemote(true);render()">Submit</button></div>`:''}
+  <div class="card"><h3>Complaints (${list.length})</h3>${list.map(c=>`<div style="padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px"><b>${esc(c.sub)}</b> <span class="tag ${c.status}">${c.status}</span><br><small>${esc(c.msg)}</small>${c.reply?`<div style="color:#16a34a;margin-top:4px"><b>Reply:</b> ${esc(c.reply)}</div>`:''}${isAdmin&&c.status==='Open'?`<br><button class="btn s g" style="margin-top:6px" onclick="const r=prompt('Reply:');if(r){const x=D.complaints.find(z=>z.id==='${c.id}');x.reply=r;x.status='Resolved';syncRemote(true);render()}">Reply & Resolve</button>`:''}</div>`).join('')||'<p style="color:var(--mut)">No complaints</p>'}</div>`;
+}
+function reportsView() {
+  const rev = D.orders.filter(x => x.status === 'Completed').reduce((a, x) => a + Number(x.price || 0), 0);
+  const comm = D.orders.filter(x => x.status === 'Completed').reduce((a, x) => a + Number(x.commission || 0), 0);
+  return `<div class="card"><h3>📊 Reports & Backup</h3><p style="margin:8px 0"><b>Total Revenue:</b> ${rupee(rev)} | <b>Staff Commission:</b> ${rupee(comm)} | <b>Net Profit:</b> ${rupee(rev - comm)}</p><button class="btn g" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({rev:D.rev,data:D},null,2)],{type:'application/json'}));a.download='data.json';a.click()">⬇ Download Live data.json</button></div>`;
+}
+function profileView() {
+  return `<div class="card" style="max-width:440px"><h3>🔑 Profile & Password</h3><label>Purana Password</label><input id="po" type="password"><label>Naya Password (8+)</label><input id="pn" type="password"><button class="btn g" style="margin-top:10px" onclick="chgPw()">Change Password</button></div>`;
+}
+async function chgPw() {
+  if ($('#pn').value.length < 8) return toast('Min 8 chars');
+  if (await hash($('#po').value) !== me.hash) return toast('Wrong old password');
+  me.hash = await hash($('#pn').value); await syncRemote(true); toast('Password updated!');
+}
+
+window.addEventListener('DOMContentLoaded', init);
