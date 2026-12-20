@@ -179,4 +179,26 @@ th { background: var(--surface-2); font-weight: 800; }
   .main-layout { flex-direction: column; }
   .left-bar { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
   .login-stage { grid-template-columns: 1fr; }
-}s
+}/* Crisp dark/high-contrast 3D icons (Image 2 style) without moving layout */
+.hub-3d-ico {
+  background: linear-gradient(145deg, #0f172a, #1e293b) !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.25);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45), 0 4px 10px rgba(15, 23, 42, 0.22) !important;
+}
+
+.hub-3d-ico img,
+.gdsd-ico img {
+  filter: contrast(1.22) saturate(1.18) brightness(0.92) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.gdsd-ico {
+  background: linear-gradient(145deg, #0f172a, #1e293b) !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark .hub-3d-ico img,
+html.dark .gdsd-ico img {
+  filter: contrast(1.28) saturate(1.25) brightness(1.08) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
