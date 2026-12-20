@@ -111,7 +111,7 @@ let D = {
     upi: 'merchant@upi', qr: '', tgBotToken: '', tgChatId: '', waLink: '',
     loginTag: 'INDIA - NO 1 PRINT PORTAL', loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login', loginSub: 'Apne Customer Account me Login Karein',
-    loginPills: '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up (UPI / QR)\n🛡️ 100% Encrypted Customer Data\n↩ Reject hone par Instant Auto Refund'
+    loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
   }
 };
 
@@ -290,45 +290,103 @@ function render() {
 
 function authView() {
   const S = D.settings || {};
-  const pills = (S.loginPills || '⚡ Instant Download & Live Tracking\n💳 Razorpay Auto Wallet Top-Up\n🛡️ Secure Data\n↩ Auto Refund on Reject').split('\n').filter(Boolean);
+  const pills = (S.loginPills || '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund')
+    .split('\n').filter(Boolean);
+  const waHref = S.waLink ? esc(S.waLink) : 'https://whatsapp.com';
+  const tgHref = S.tgChatId && String(S.tgChatId).startsWith('http') ? esc(S.tgChatId) : 'https://t.me';
+  const hostLabel = window.location.hostname || 'radha-tl7d.onrender.com';
+
   return `
-  <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
-  <div class="login-stage">
-    <div class="stage-left">
-      <div>
-        <div class="hero-tag">${esc(S.loginTag || 'INDIA - NO 1 PRINT PORTAL')}</div>
-        <div style="opacity:.85;font-size:14px">${esc(S.loginWelcome || 'Welcome back to')}</div>
-        <h1 style="font-size:32px;margin:4px 0 8px">${esc(S.title || 'PDF PRINT PORTAL')}</h1>
-        <p style="opacity:.88">${esc(S.sub || '')}</p>
-        ${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}
-      </div>
-      <div style="display:flex;gap:14px;font-weight:800;font-size:13px">
-        <div>👥 ${D.users.filter(u => u.role === 'customer').length} Members</div>
-        <div>📦 ${D.orders.length} Orders</div>
-        <div>🟢 24×7 Live</div>
-      </div>
+  <div class="auth-wrap">
+    <div class="top-notice-bar">
+      <div class="tn-tag">UPDATE</div>
+      <div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div>
     </div>
-    <div class="stage-right">
-      <h2 style="margin-bottom:4px">${esc(S.loginHeading || '👤 Member Login')}</h2>
-      <p style="color:var(--mut);font-size:12px;margin-bottom:10px">${esc(S.loginSub || 'Apne Customer Account me Login Karein')}</p>
-      <div class="sub-tabs">
-        <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">➔ Login</button>
-        <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
+
+    <div class="auth-topbar">
+      <div>🛡️ ${esc(S.title || 'PDF PRINT PORTAL')}</div>
+      <button class="auth-home-pill" onclick="location.reload()">🏠 Home</button>
+    </div>
+
+    <div class="auth-center">
+      <div class="login-card-3d">
+        <div class="stage-left">
+          <div style="text-align:center">
+            <div class="brand-badge-3d">
+              ${S.logoUrl ? `<img src="${esc(S.logoUrl)}" alt="Logo">` : 'FAST<br>PRINT'}
+            </div>
+            <div class="hero-tag">${esc(S.loginTag || 'INDIA - NO 1 PRINT PORTAL')}</div>
+            <div style="opacity:.88;font-size:13px">${esc(S.loginWelcome || 'Welcome back to')}</div>
+            <h1 style="font-size:24px;margin:4px 0 6px">${esc(S.title || 'PDF PRINT PORTAL')}</h1>
+            <p style="opacity:.9;font-size:12.5px">${esc(S.sub || '')}</p>
+          </div>
+
+          <div>
+            ${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}
+          </div>
+
+          <div class="stats-3d-row">
+            <div class="stats-3d-box"><b>${D.users.filter(u => u.role === 'customer').length}+</b><small>Members</small></div>
+            <div class="stats-3d-box"><b>${D.orders.length}+</b><small>Orders</small></div>
+            <div class="stats-3d-box"><b>24×7</b><small>Support</small></div>
+          </div>
+        </div>
+
+        <div class="stage-right">
+          <div style="text-align:center">
+            <h2 style="margin-bottom:2px">${esc(S.loginHeading || '👤 Member Login')}</h2>
+            <p style="color:#64748b;font-size:12px">${esc(S.loginSub || 'Apne account me Login karein')}</p>
+          </div>
+
+          <div class="warn-note-3d">
+            <b>⚠️ Zaroori Soochna:</b> Password bhool gaye to Admin / Support Desk se sampark karein. Reject hone par paisa wallet me auto-refund hota hai.
+          </div>
+
+          <div class="sub-tabs">
+            <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">➔ Login</button>
+            <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
+          </div>
+
+          ${activeTab === 'in' ? `
+            <label>Mobile / Username</label>
+            <input id="u_name" placeholder="Mobile Number ya Username">
+            <label>Password</label>
+            <input id="u_pass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')custLogin()">
+            <div class="captcha-3d-box">
+              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
+              <input id="u_cap" inputmode="numeric" placeholder="Answer">
+              <button class="btn s dark" onclick="newCap();render()">↻</button>
+            </div>
+            <button class="btn-3d-primary" onclick="custLogin()">➔ Login Karein</button>
+          ` : `
+            <label>Full Name</label><input id="reg_n" placeholder="Poora Naam">
+            <label>Mobile (10 Digit)</label><input id="reg_m" inputmode="numeric" placeholder="Mobile Number">
+            <label>Username</label><input id="reg_u" placeholder="Unique username">
+            <label>Password (min 8)</label><input id="reg_p" type="password" placeholder="Password">
+            <div class="captcha-3d-box">
+              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
+              <input id="u_cap" inputmode="numeric" placeholder="Answer">
+              <button class="btn s dark" onclick="newCap();render()">↻</button>
+            </div>
+            <button class="btn-3d-primary" style="background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 5px 0 #166534" onclick="custReg()">+ Naya Account Banayein</button>
+          `}
+
+          <div class="social-stack-3d">
+            <a class="wa-btn-3d" href="${waHref}" target="_blank" rel="noopener">💬 WhatsApp Channel Join Karein</a>
+            <a class="tg-btn-3d" href="${tgHref}" target="_blank" rel="noopener">✈️ Telegram Bot — Official Portal Bot</a>
+          </div>
+
+          <div class="portal-link-card-3d">
+            <small>🌐 Aapka Official Portal Link</small>
+            <b>${esc(hostLabel)}</b>
+            <small>Bookmark karke rakhein — Fast & Secure</small>
+          </div>
+
+          <div style="text-align:center;margin-top:4px">
+            <a onclick="secretModal=true;render()" style="font-size:11px;color:#64748b">⚡ System Gateway</a>
+          </div>
+        </div>
       </div>
-      ${activeTab === 'in' ? `
-        <label>Mobile / Username</label><input id="u_name" placeholder="Mobile Number ya Username">
-        <label>Password</label><input id="u_pass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')custLogin()">
-        <div class="captcha-container"><span>${cap.a} + ${cap.b} = ?</span><input id="u_cap" inputmode="numeric" placeholder="Answer"><button class="btn s dark" onclick="newCap();render()">↻</button></div>
-        <button class="btn" style="width:100%;padding:11px" onclick="custLogin()">🔒 Captcha Verify & Login</button>
-      ` : `
-        <label>Full Name</label><input id="reg_n" placeholder="Poora Naam">
-        <label>Mobile (10 Digit)</label><input id="reg_m" inputmode="numeric" placeholder="Mobile Number">
-        <label>Username</label><input id="reg_u" placeholder="Unique username">
-        <label>Password (min 8)</label><input id="reg_p" type="password" placeholder="Password">
-        <div class="captcha-container"><span>${cap.a} + ${cap.b} = ?</span><input id="u_cap" inputmode="numeric" placeholder="Answer"><button class="btn s dark" onclick="newCap();render()">↻</button></div>
-        <button class="btn g" style="width:100%;padding:11px" onclick="custReg()">Naya Account Banayein</button>
-      `}
-      <div style="text-align:center;margin-top:14px"><a onclick="secretModal=true;render()" style="font-size:11px;color:var(--mut)">⚡ System Gateway</a></div>
     </div>
   </div>
   ${secretDeskView()}`;
@@ -484,6 +542,7 @@ function dashView() {
   const allVis = visibleServices();
   const hubServices = activeHub === 'all' ? allVis : allVis.filter(s => (s.cat || '').toLowerCase() === activeHub);
   const currentHubObj = HUB_TILES.find(x => x.id === activeHub) || HUB_TILES[7];
+  const hubTitle = currentHubObj.label.replace(/\s+services$/i, '');
 
   if (isAdmin) {
     return `${dashStats()}
@@ -515,7 +574,7 @@ function dashView() {
     <div class="hub-panel-head">
       <div>
         <span class="tag CODE-TAG">SELECTED HUB</span>
-        <h3 style="display:inline-block;margin-left:8px">${esc(currentHubObj.label)} Services (${hubServices.length})</h3>
+        <h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3>
       </div>
       <button class="btn s dark" onclick="hubOpen=false;render()">Hide Hub Box</button>
     </div>
