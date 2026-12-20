@@ -168,7 +168,7 @@ td { padding: 9px; border-bottom: 1px solid var(--border); vertical-align: middl
 }
 .sec-head span { display: inline-flex; align-items: center; gap: 7px; }
 
-/* Filter Chips (clean, no ugly scrollbar) */
+/* Filter Chips */
 .asv-chips {
   display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
   scrollbar-width: none;
