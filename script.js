@@ -862,8 +862,46 @@ function reportsView() { return renderEnterpriseView('control_center'); }
 function logsView() { const rows = D.logs||[]; return `<div class="card"><h3>🧾 Activity Logs (${rows.length})</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Action</th></tr>${rows.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No logs</td></tr>'}</table></div></div>`; }
 function complaintsView() { return `<div class="card"><h3>Complaints (${(D.complaints||[]).length})</h3></div>`; }
 function profileView() { return `<div class="card"><h3>Profile</h3></div>`; }
-function walletView() { const S = D.settings||{}, myPays = D.pays.filter(p=>p.uid===me.id); return `<div class="card"><h3>Wallet: ${rupee(me.wallet)}</h3>${myPays.map(p=>`<div>₹${p.amt} — ${esc(p.status)}</div>`).join('')}</div>`; }
-function ordersView() { return `<div class="card"><h3>Orders (${myOrders().length})</h3>${ordersTable(myOrders())}</div>`; }
-function ordersTable(list) { return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o=>`<tr><td>#${o.id}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>'; }
+function walletView() {
+  const S = D.settings || {};
+  const myPays = (D.pays || []).filter(p => p.uid === me.id);
+  const upiId = S.upi || 'merchant@upi';
+  const qrSrc = S.qr || `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=${encodeURIComponent(S.title || 'PDF PRINT PORTAL')}&cu=INR`)}`;
 
-window.addEventListener('DOMContentLoaded', init);
+  return `
+  <div class="two">
+    <div class="card" style="border-color:#16a34a">
+      <h3 style="margin-bottom:6px">⚡ Razorpay Auto Wallet Add</h3>
+      <p style="color:var(--mut);font-size:12.5px;margin-bottom:8px">Current Balance: <b>${rupee(me.wallet)}</b></p>
+      <label>Amount (₹)</label>
+      <input id="rzp_amt" type="number" min="1" placeholder="100">
+      <button class="btn g" style="width:100%;margin-top:8px" onclick="startRazorpayPayment()">💳 Pay Online (Instant Add)</button>
+      ${!rzpReady ? `<p style="color:#d97706;font-size:11.5px;margin-top:8px">⚠️ Razorpay server keys configure nahi hain; neeche Manual QR / UTR use kar sakte hain.</p>` : ''}
+
+      <div style="margin:14px 0;border-top:1px dashed var(--border)"></div>
+      <h4>Manual QR / UTR</h4>
+      <div class="qr-box">
+        <img src="${qrSrc}" alt="UPI QR">
+        <br><small style="color:#334155"><b>UPI:</b> ${esc(upiId)}</small>
+      </div>
+      <label>Amount (₹)</label>
+      <input id="p_amt" type="number" min="1" placeholder="Amount ₹">
+      <label>12-Digit UTR</label>
+      <input id="p_utr" placeholder="12-Digit UTR">
+      <button class="btn dark" style="width:100%;margin-top:8px" onclick="submitUtrPay()">Submit UTR</button>
+    </div>
+
+    <div class="card" style="border-color:#2563eb">
+      <h3 style="margin-bottom:10px">Payment History (${myPays.length})</h3>
+      ${myPays.map(p => `
+        <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div>
+            <b>${rupee(p.amt)}</b> · <small style="color:var(--mut)">${esc(p.utr || '')}</small>
+            <br><small style="color:var(--mut)">${esc(p.mode || 'UTR')} · ${esc(p.t || '')}</small>
+          </div>
+          <span class="tag ${esc(p.status)}">${esc(p.status)}</span>
+        </div>
+      `).join('') || '<p style="color:var(--mut)">Abhi koi payment record nahi hai</p>'}
+    </div>
+  </div>`;
+}
