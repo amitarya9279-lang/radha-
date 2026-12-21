@@ -130,7 +130,7 @@ let D = {
   }
 };
 
-let me = null, view = 'dash', activeTab = 'in', searchKw = '', activeHub = 'pan', hubOpen = false, rzpReady = false;
+let me = null, view = 'dash', activeTab = 'in', searchKw = '', userFilterKw = '', activeHub = 'pan', hubOpen = false, rzpReady = false;
 let secretModal = false, secretRole = 'admin', selectedService = null;
 let editingSvcId = null, svcFormFields = [], svcFormIconData = '', showArchivedSvc = false;
 let cap = {};
@@ -155,13 +155,8 @@ function ensureEnterpriseState() {
     { id: 'GW_UPI', name: 'Manual QR / UTR', enabled: true, chargePct: 0, minDeposit: 1, maxDeposit: 100000, autoVerify: false }
   ];
   D.coupons = Array.isArray(D.coupons) ? D.coupons : [{ code: 'FAST10', discount: 10, active: true, uses: 0 }];
-  D.cmsPages = D.cmsPages || {
-    about: 'Fast Print Portal citizen & cyber cafe service desk.',
-    refund: 'Rejected orders auto-refund to customer wallet.'
-  };
-  D.security = D.security || {
-    twoFA: true, maintenanceMode: false, autoRefundReject: true, blacklistMobiles: []
-  };
+  D.cmsPages = D.cmsPages || { about: 'Fast Print Portal citizen & cyber cafe service desk.', refund: 'Rejected orders auto-refund to customer wallet.' };
+  D.security = D.security || { twoFA: true, maintenanceMode: false, autoRefundReject: true, blacklistMobiles: [] };
   D.partners = Array.isArray(D.partners) ? D.partners : [];
   D.backups = Array.isArray(D.backups) ? D.backups : [];
   D.auditTrail = Array.isArray(D.auditTrail) ? D.auditTrail : [];
@@ -220,6 +215,10 @@ function ensureSeedServices() {
 
 function adoptState(data, r) {
   D = data; D.rev = r;
+  if (!Array.isArray(D.users)) D.users = [];
+  if (!Array.isArray(D.services)) D.services = [];
+  if (!Array.isArray(D.orders)) D.orders = [];
+  if (!Array.isArray(D.pays)) D.pays = [];
   if (!D.patches) D.patches = [];
   if (!D.complaints) D.complaints = [];
   if (!D.logs) D.logs = [];
@@ -444,7 +443,7 @@ async function custReg() {
   const n = $('#reg_n').value.trim(), m = $('#reg_m').value.trim(), u = $('#reg_u').value.trim(), p = $('#reg_p').value;
   if (!n || !m || !u || p.length < 8) return toast('Sabhi field bharein (password min 8)');
   if (D.users.some(x => x.u === u || x.mobile === m)) return toast('Mobile/Username pehle se registered hai');
-  const nc = { id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer', hash: await hash(p), wallet: 0, loginCount: 1, lastLogin: now(), created: now() };
+  const nc = { id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer', hash: await hash(p), wallet: 0, kycStatus: 'Pending', loginCount: 1, lastLogin: now(), created: now() };
   D.users.push(nc); logActivity('New customer registered: ' + nc.u); await syncRemote(true);
   activeTab = 'in'; toast('Account ban gaya! Login karein: ' + nc.id); render();
 }
@@ -547,6 +546,55 @@ function getViewContent() {
   }
 }
 
+function staffView() {
+  const list = (D.users || []).filter(u => u.role === 'staff');
+  return `
+  <div class="card">
+    <h3 style="margin-bottom:10px">🪪 Create Staff ID & Permissions</h3>
+    <div class="two">
+      <div><label>Name *</label><input id="sn" placeholder="Staff Full Name"></div>
+      <div><label>Username *</label><input id="su" placeholder="staff_user"></div>
+      <div><label>Mobile</label><input id="sm" placeholder="10-digit mobile"></div>
+      <div><label>Password (min 8) *</label><input id="sp" type="password" placeholder="Password"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="addStaff()">+ Create Staff ID</button>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:10px">Staff Accounts (${list.length})</h3>
+    <div class="tw"><table>
+      <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Access</th><th>Action</th></tr>
+      ${list.map(s => `<tr>
+        <td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${esc(s.u)}</td><td>${esc(s.mobile || '-')}</td>
+        <td>${esc((s.services || []).join(', ') || 'ALL')}</td>
+        <td>
+          <button class="btn s" onclick="entToggleStaffAll('${s.id}')">Toggle ALL</button>
+          <button class="btn s r" onclick="deleteStaff('${s.id}')">Delete</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--mut)">No staff accounts</td></tr>'}
+    </table></div>
+  </div>`;
+}
+
+async function addStaff() {
+  await syncRemote(false);
+  const n = $('#sn').value.trim(), u = $('#su').value.trim(), m = $('#sm') ? $('#sm').value.trim() : '', p = $('#sp').value;
+  if (!n || !u || p.length < 8) return toast('Name, username aur min 8 char password zaroori hai');
+  if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
+  const sid = nextId('STF', 4);
+  D.users.push({ id: sid, u, name: n, mobile: m, role: 'staff', services: ['ALL'], hash: await hash(p), wallet: 0, created: now() });
+  recordAudit('Staff', `Created staff ${u}`, '', sid);
+  if (!(await syncRemote(true))) return toast('Staff save nahi hua');
+  toast('Staff ID created: ' + sid); render();
+}
+
+async function deleteStaff(id) {
+  if (!confirm('Staff delete karein?')) return;
+  await syncRemote(false);
+  D.users = D.users.filter(x => x.id !== id);
+  recordAudit('Staff', `Deleted ${id}`);
+  await syncRemote(true); render();
+}
+
 function renderEnterpriseView(v) {
   ensureEnterpriseState();
   const completedOrders = (D.orders || []).filter(o => o.status === 'Completed');
@@ -581,32 +629,46 @@ function renderEnterpriseView(v) {
           </table></div>
         </div>`;
 
-    case 'users_track':
+    case 'users_track': {
+      const k = (userFilterKw || '').toLowerCase().trim();
+      const filteredUsers = (D.users || []).filter(u =>
+        !k || [u.id, u.name, u.u, u.mobile, u.role].some(x => String(x || '').toLowerCase().includes(k))
+      );
       return `
         <div class="card">
           <div class="hub-panel-head" style="margin-bottom:10px">
-            <h3>👥 Users & KYC (${customers.length})</h3>
+            <h3>👥 Users & KYC (${customers.length} Customers)</h3>
             <button class="btn s g" onclick="exportCsv('users.csv',['ID','Name','User','Mobile','Role','Wallet'],(D.users||[]).map(u=>[u.id,u.name,u.u,u.mobile,u.role,u.wallet]))">⬇ Users CSV</button>
           </div>
           <div class="two">
             <div><label>Name</label><input id="nu_name"></div>
             <div><label>Username</label><input id="nu_user"></div>
             <div><label>Mobile</label><input id="nu_mob"></div>
+            <div><label>Password (min 8)</label><input id="nu_pass" type="password" placeholder="Default: 12345678"></div>
             <div><label>Role</label><select id="nu_role"><option value="customer">customer</option><option value="staff">staff</option></select></div>
           </div>
           <button class="btn g" style="margin-top:10px" onclick="entAddUser()">+ Add User</button>
         </div>
         <div class="card">
+          <input placeholder="Search ID, name, username, mobile..." value="${esc(userFilterKw)}" oninput="userFilterKw=this.value;render()" style="margin-bottom:10px">
           <div class="tw"><table>
-            <tr><th>ID</th><th>Name</th><th>Mobile</th><th>Wallet</th><th>KYC</th><th>Status</th><th>Action</th></tr>
-            ${(D.users||[]).map(u => `<tr>
-              <td><b>${esc(u.id)}</b></td><td>${esc(u.name)} (${esc(u.role)})</td><td>${esc(u.mobile||'-')}</td><td><b>${rupee(u.wallet)}</b></td>
+            <tr><th>ID</th><th>Name & User</th><th>Mobile</th><th>Wallet</th><th>KYC</th><th>Joined</th><th>Action</th></tr>
+            ${filteredUsers.map(u => `<tr>
+              <td><b>${esc(u.id)}</b></td>
+              <td><b>${esc(u.name)}</b> <small style="color:var(--mut)">(${esc(u.u)} · ${esc(u.role)})</small></td>
+              <td>${esc(u.mobile || '-')}</td>
+              <td><b>${rupee(u.wallet)}</b></td>
               <td><span class="tag ${u.kycStatus==='Approved'?'ON':'Pending'}">${esc(u.kycStatus||'Pending')}</span></td>
-              <td><span class="tag ${u.locked?'OFF':'ON'}">${u.locked?'Locked':'Active'}</span></td>
-              <td><button class="btn s g" onclick="entAdjustWallet('${u.id}',1)">+₹</button> <button class="btn s" onclick="entApproveKyc('${u.id}')">KYC</button> <button class="btn s r" onclick="entToggleLock('${u.id}')">${u.locked?'Unblock':'Block'}</button></td>
-            </tr>`).join('')}
+              <td><small>${esc(u.created || '-')}</small></td>
+              <td style="white-space:nowrap">
+                <button class="btn s g" onclick="entAdjustWallet('${u.id}',1)">+₹</button>
+                <button class="btn s" onclick="entApproveKyc('${u.id}')">KYC</button>
+                <button class="btn s r" onclick="entToggleLock('${u.id}')">${u.locked?'Unblock':'Block'}</button>
+              </td>
+            </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--mut)">No users found</td></tr>'}
           </table></div>
         </div>`;
+    }
 
     case 'wallet_suite':
       return `
@@ -623,53 +685,19 @@ function renderEnterpriseView(v) {
         <div class="card"><div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amt</th><th>Reason</th></tr>${D.walletTxns.map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.uid)}</td><td>${esc(t.type)}</td><td>${rupee(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut)">No entries</td></tr>'}</table></div></div>`;
 
     case 'orders_suite':
-      return `
-        <div class="card">
-          <h3>📦 Orders Pro (${(D.orders||[]).length})</h3>
-          <div class="tw"><table>
-            <tr><th>ID</th><th>Service</th><th>User</th><th>Price</th><th>Status</th><th>Action</th></tr>
-            ${(D.orders||[]).map(o => `<tr>
-              <td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${esc(o.uname)}</td><td>${rupee(o.price)}</td>
-              <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
-              <td><button class="btn s g" onclick="entOrderStatus('${o.id}','Completed')">Complete</button> <button class="btn s r" onclick="entOrderStatus('${o.id}','Rejected')">Reject</button></td>
-            </tr>`).join('')}
-          </table></div>
-        </div>`;
+      return `<div class="card"><h3>📦 Orders Pro (${(D.orders||[]).length})</h3><div class="tw"><table><tr><th>ID</th><th>Service</th><th>User</th><th>Price</th><th>Status</th><th>Action</th></tr>${(D.orders||[]).map(o=>`<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${esc(o.uname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td><button class="btn s g" onclick="entOrderStatus('${o.id}','Completed')">Complete</button> <button class="btn s r" onclick="entOrderStatus('${o.id}','Rejected')">Reject</button></td></tr>`).join('')}</table></div></div>`;
 
     case 'api_suite':
-      return `
-        <div class="card">
-          <h3>🔌 API Providers & Failover</h3>
-          <div class="two">
-            <div><label>Name</label><input id="api_name"></div>
-            <div><label>Endpoint</label><input id="api_url"></div>
-            <div><label>Priority</label><select id="api_prio"><option value="Primary">Primary</option><option value="Backup">Backup</option></select></div>
-            <div><label>Balance (₹)</label><input id="api_bal" type="number" value="1000"></div>
-          </div>
-          <button class="btn g" style="margin-top:10px" onclick="entAddApi()">+ Add API</button>
-        </div>
-        <div class="card"><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Priority</th><th>Balance</th><th>Status</th><th>Action</th></tr>${D.apiProviders.map((a,i)=>`<tr><td>${esc(a.id)}</td><td>${esc(a.name)}</td><td>${esc(a.priority)}</td><td>${rupee(a.balance)}</td><td><span class="tag ${a.active?'ON':'OFF'}">${a.active?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleApi(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
+      return `<div class="card"><h3>🔌 API Providers & Failover</h3><div class="two"><div><label>Name</label><input id="api_name"></div><div><label>Endpoint</label><input id="api_url"></div><div><label>Priority</label><select id="api_prio"><option value="Primary">Primary</option><option value="Backup">Backup</option></select></div><div><label>Balance (₹)</label><input id="api_bal" type="number" value="1000"></div></div><button class="btn g" style="margin-top:10px" onclick="entAddApi()">+ Add API</button></div><div class="card"><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Priority</th><th>Balance</th><th>Status</th><th>Action</th></tr>${D.apiProviders.map((a,i)=>`<tr><td>${esc(a.id)}</td><td>${esc(a.name)}</td><td>${esc(a.priority)}</td><td>${rupee(a.balance)}</td><td><span class="tag ${a.active?'ON':'OFF'}">${a.active?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleApi(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
 
     case 'gateway_suite':
       return `<div class="card"><h3>💳 Gateways</h3><div class="tw"><table><tr><th>Name</th><th>Charge</th><th>Limits</th><th>Status</th><th>Action</th></tr>${D.gateways.map((g,i)=>`<tr><td>${esc(g.name)}</td><td>${g.chargePct}%</td><td>₹${g.minDeposit}–₹${g.maxDeposit}</td><td><span class="tag ${g.enabled?'ON':'OFF'}">${g.enabled?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleGw(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
 
     case 'pricing_suite':
-      return `
-        <div class="card">
-          <h3>💹 Pricing & Coupons</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-            <input id="bulk_pct" type="number" placeholder="% change" style="max-width:180px">
-            <button class="btn o" onclick="entBulkPrice()">Apply Bulk %</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="cp_code" placeholder="Coupon" style="max-width:160px">
-            <input id="cp_disc" type="number" placeholder="₹ Off" style="max-width:120px">
-            <button class="btn g" onclick="entAddCoupon()">+ Coupon</button>
-          </div>
-        </div>`;
+      return `<div class="card"><h3>💹 Pricing & Coupons</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="bulk_pct" type="number" placeholder="% change" style="max-width:180px"><button class="btn o" onclick="entBulkPrice()">Apply Bulk %</button></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="cp_code" placeholder="Coupon" style="max-width:160px"><input id="cp_disc" type="number" placeholder="₹ Off" style="max-width:120px"><button class="btn g" onclick="entAddCoupon()">+ Coupon</button></div></div>`;
 
     case 'staff_suite':
-      return `<div class="card"><h3>🪪 Staff Roles</h3><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Access</th><th>Action</th></tr>${staffList.map(s=>`<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc((s.services||[]).join(', ')||'ALL')}</td><td><button class="btn s" onclick="entToggleStaffAll('${s.id}')">Toggle ALL</button></td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;color:var(--mut)">No staff</td></tr>'}</table></div></div>`;
+      return staffView();
 
     case 'cms_notify_suite':
       return `<div class="card"><h3>📝 CMS & Broadcast</h3><label>About</label><textarea id="cms_about" rows="2">${esc(D.cmsPages.about)}</textarea><label>Refund</label><textarea id="cms_refund" rows="2">${esc(D.cmsPages.refund)}</textarea><button class="btn g" style="margin-top:8px" onclick="entSaveCms()">Save CMS</button><label style="margin-top:12px">Broadcast</label><input id="bc_msg"><button class="btn" style="margin-top:8px" onclick="entBroadcast()">Send</button></div>`;
@@ -688,14 +716,19 @@ function renderEnterpriseView(v) {
 }
 
 async function entAddUser() {
-  const name = $('#nu_name').value.trim(), u = $('#nu_user').value.trim(), mobile = $('#nu_mob').value.trim(), role = $('#nu_role').value;
+  await syncRemote(false);
+  const name = $('#nu_name').value.trim(), u = $('#nu_user').value.trim(), mobile = $('#nu_mob').value.trim(), pass = ($('#nu_pass')?.value || '12345678');
+  const role = $('#nu_role').value;
   if (!name || !u) return toast('Name & username required');
+  if (D.users.some(x => x.u === u)) return toast('Username already exists');
   const id = nextId(role === 'staff' ? 'STF' : 'CUS', 4);
-  D.users.push({ id, name, u, mobile, role, wallet: 0, kycStatus: 'Pending', created: now() });
-  recordAudit('Users', `Added ${role} ${u}`, '', id); await syncRemote(true); render();
+  D.users.push({ id, name, u, mobile, role, services: role === 'staff' ? ['ALL'] : undefined, hash: await hash(pass), wallet: 0, kycStatus: 'Pending', created: now() });
+  recordAudit('Users', `Added ${role} ${u}`, '', id);
+  await syncRemote(true); toast('Added: ' + id); render();
 }
 async function entAdjustWallet(uid, dir) {
   const amt = Number(prompt('Amount (₹):') || 0); if (!(amt > 0)) return;
+  await syncRemote(false);
   const u = D.users.find(x => x.id === uid); if (!u) return;
   const prev = Number(u.wallet || 0);
   u.wallet = Math.max(0, prev + dir * amt);
@@ -704,14 +737,16 @@ async function entAdjustWallet(uid, dir) {
 }
 async function entWalletForm() {
   const uid = $('#wm_uid').value.trim(), amt = Number($('#wm_amt').value || 0), dir = $('#wm_dir').value === 'credit' ? 1 : -1, reason = $('#wm_reason').value.trim() || 'Manual';
+  await syncRemote(false);
   const u = D.users.find(x => x.id === uid); if (!u || !(amt > 0)) return toast('Valid user & amount required');
   const prev = Number(u.wallet || 0); u.wallet = Math.max(0, prev + dir * amt);
   D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason });
   recordAudit('Wallet', `${reason} (${uid})`, prev, u.wallet); await syncRemote(true); render();
 }
-async function entApproveKyc(uid) { const u = D.users.find(x => x.id === uid); if (!u) return; u.kycStatus = 'Approved'; recordAudit('KYC', `Approved ${uid}`); await syncRemote(true); render(); }
-async function entToggleLock(uid) { const u = D.users.find(x => x.id === uid); if (!u) return; u.locked = !u.locked; recordAudit('Security', `Lock ${uid}`); await syncRemote(true); render(); }
+async function entApproveKyc(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.kycStatus = 'Approved'; recordAudit('KYC', `Approved ${uid}`); await syncRemote(true); render(); }
+async function entToggleLock(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.locked = !u.locked; recordAudit('Security', `Lock ${uid}`); await syncRemote(true); render(); }
 async function entOrderStatus(oid, status) {
+  await syncRemote(false);
   const o = D.orders.find(x => x.id === oid); if (!o) return;
   const prev = o.status;
   if (status === 'Rejected' && prev !== 'Rejected') { const u = D.users.find(x => x.id === o.uid); if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0); }
@@ -734,6 +769,7 @@ async function entAddCoupon() {
   D.coupons.push({ code, discount, active: true, uses: 0 }); recordAudit('Coupons', `Added ${code}`); await syncRemote(true); render();
 }
 async function entToggleStaffAll(sid) {
+  await syncRemote(false);
   const s = D.users.find(x => x.id === sid); if (!s) return;
   s.services = (s.services || []).includes('ALL') ? [] : ['ALL']; recordAudit('RBAC', `Staff ${sid}`); await syncRemote(true); render();
 }
@@ -851,7 +887,6 @@ async function saveServiceFull() {
 window.saveServiceFull = saveServiceFull;
 async function deleteSvcSafe(id) { if (!confirm('Delete?')) return; D.services = D.services.filter(x=>x.id!==id); recordAudit('Services', `Deleted ${id}`); await syncRemote(true); render(); }
 function categoriesView() { return `<div class="card"><h3>Categories</h3><div class="tw"><table>${(D.categories||[]).map(c=>`<tr><td>${esc(c.icon)}</td><td>${esc(c.name)}</td></tr>`).join('')}</table></div></div>`; }
-function staffView() { return renderEnterpriseView('staff_suite'); }
 function paymentsView() { return `<div class="card"><h3>UTR Queue</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amt</th><th>UTR</th><th>Status</th><th>Action</th></tr>${D.pays.map(p=>`<tr><td>${p.id}</td><td>${esc(p.uname)}</td><td>${rupee(p.amt)}</td><td>${esc(p.utr)}</td><td>${esc(p.status)}</td><td>${p.status==='Pending'?`<button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button> <button class="btn s r" onclick="verifyPay('${p.id}',0)">Reject</button>`:'-'}</td></tr>`).join('')}</table></div></div>`; }
 async function verifyPay(id, ok) { await syncRemote(false); const p = D.pays.find(x=>x.id===id); if (!p||p.status!=='Pending') return; if (ok) { const u = D.users.find(x=>x.id===p.uid); if (u) u.wallet += p.amt; p.status='Completed'; } else p.status='Rejected'; recordAudit('Payments', `${id} ${ok?'Approved':'Rejected'}`); await syncRemote(true); render(); }
 function portalSettingsView() { const S = D.settings||{}; return `<div class="card"><h3>Portal Settings</h3><label>Title</label><input id="s_tit" value="${esc(S.title||'')}"><label>UPI</label><input id="s_upi" value="${esc(S.upi||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.title=$('#s_tit').value;D.settings.upi=$('#s_upi').value;recordAudit('Settings','Portal updated');syncRemote(true);toast('Saved')">Save</button></div>`; }
@@ -862,46 +897,56 @@ function reportsView() { return renderEnterpriseView('control_center'); }
 function logsView() { const rows = D.logs||[]; return `<div class="card"><h3>🧾 Activity Logs (${rows.length})</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Action</th></tr>${rows.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No logs</td></tr>'}</table></div></div>`; }
 function complaintsView() { return `<div class="card"><h3>Complaints (${(D.complaints||[]).length})</h3></div>`; }
 function profileView() { return `<div class="card"><h3>Profile</h3></div>`; }
+
 function walletView() {
   const S = D.settings || {};
   const myPays = (D.pays || []).filter(p => p.uid === me.id);
   const upiId = S.upi || 'merchant@upi';
   const qrSrc = S.qr || `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=${encodeURIComponent(S.title || 'PDF PRINT PORTAL')}&cu=INR`)}`;
-
   return `
   <div class="two">
     <div class="card" style="border-color:#16a34a">
       <h3 style="margin-bottom:6px">⚡ Razorpay Auto Wallet Add</h3>
       <p style="color:var(--mut);font-size:12.5px;margin-bottom:8px">Current Balance: <b>${rupee(me.wallet)}</b></p>
-      <label>Amount (₹)</label>
-      <input id="rzp_amt" type="number" min="1" placeholder="100">
+      <label>Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100">
       <button class="btn g" style="width:100%;margin-top:8px" onclick="startRazorpayPayment()">💳 Pay Online (Instant Add)</button>
       ${!rzpReady ? `<p style="color:#d97706;font-size:11.5px;margin-top:8px">⚠️ Razorpay server keys configure nahi hain; neeche Manual QR / UTR use kar sakte hain.</p>` : ''}
-
       <div style="margin:14px 0;border-top:1px dashed var(--border)"></div>
       <h4>Manual QR / UTR</h4>
-      <div class="qr-box">
-        <img src="${qrSrc}" alt="UPI QR">
-        <br><small style="color:#334155"><b>UPI:</b> ${esc(upiId)}</small>
-      </div>
-      <label>Amount (₹)</label>
-      <input id="p_amt" type="number" min="1" placeholder="Amount ₹">
-      <label>12-Digit UTR</label>
-      <input id="p_utr" placeholder="12-Digit UTR">
+      <div class="qr-box"><img src="${qrSrc}" alt="UPI QR"><br><small style="color:#334155"><b>UPI:</b> ${esc(upiId)}</small></div>
+      <label>Amount (₹)</label><input id="p_amt" type="number" min="1" placeholder="Amount ₹">
+      <label>12-Digit UTR</label><input id="p_utr" placeholder="12-Digit UTR">
       <button class="btn dark" style="width:100%;margin-top:8px" onclick="submitUtrPay()">Submit UTR</button>
     </div>
-
     <div class="card" style="border-color:#2563eb">
       <h3 style="margin-bottom:10px">Payment History (${myPays.length})</h3>
-      ${myPays.map(p => `
-        <div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <div>
-            <b>${rupee(p.amt)}</b> · <small style="color:var(--mut)">${esc(p.utr || '')}</small>
-            <br><small style="color:var(--mut)">${esc(p.mode || 'UTR')} · ${esc(p.t || '')}</small>
-          </div>
-          <span class="tag ${esc(p.status)}">${esc(p.status)}</span>
-        </div>
-      `).join('') || '<p style="color:var(--mut)">Abhi koi payment record nahi hai</p>'}
+      ${myPays.map(p => `<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${rupee(p.amt)}</b> · <small style="color:var(--mut)">${esc(p.utr || '')}</small><br><small style="color:var(--mut)">${esc(p.mode || 'UTR')} · ${esc(p.t || '')}</small></div><span class="tag ${esc(p.status)}">${esc(p.status)}</span></div>`).join('') || '<p style="color:var(--mut)">Abhi koi payment record nahi hai</p>'}
     </div>
   </div>`;
 }
+
+async function startRazorpayPayment() {
+  const amt = Math.round(Number($('#rzp_amt').value || 0)); if (amt < 1) return toast('Sahi amount dalein');
+  const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt }) });
+  const order = await res.json(); if (!res.ok) return toast(order.error || 'Error');
+  new Razorpay({
+    key: order.keyId, amount: order.amount, currency: 'INR', name: D.settings.title, order_id: order.orderId,
+    handler: async resp => {
+      const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id, amount: amt }) });
+      const vj = await vr.json();
+      if (vr.ok && vj.ok) { await syncRemote(false); toast(`₹${amt} added!`); render(); } else toast(vj.error || 'Failed');
+    }
+  }).open();
+}
+
+async function submitUtrPay() {
+  const a = +$('#p_amt').value, u = $('#p_utr').value.trim(); if (!(a > 0) || u.length < 6) return toast('Sahi details dalein');
+  await syncRemote(false);
+  D.pays.unshift({ id: nextId('PAY', 4), uid: me.id, uname: me.u, amt: a, utr: u, mode: 'Manual UTR', status: 'Pending', t: now() });
+  await syncRemote(true); toast('UTR submitted!'); render();
+}
+
+function ordersView() { return `<div class="card"><h3>Orders (${myOrders().length})</h3>${ordersTable(myOrders())}</div>`; }
+function ordersTable(list) { return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o=>`<tr><td>#${o.id}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>'; }
+
+window.addEventListener('DOMContentLoaded', init);
