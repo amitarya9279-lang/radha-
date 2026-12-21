@@ -2,11 +2,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const DEFAULT_CATEGORIES = [
+  { id: 'exam', name: 'LL Exam & Cert', icon: '📜' },
   { id: 'pan', name: 'PAN Card', icon: '💳' },
   { id: 'vehicle', name: 'Vehical / RC / DL', icon: '🚗' },
   { id: 'voter', name: 'Voter', icon: '🗳️' },
   { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
-  { id: 'exam', name: 'LL Exam & Cert', icon: '📜' },
   { id: 'print', name: 'Print', icon: '🖨️' },
   { id: 'photo', name: 'Photo', icon: '📸' },
   { id: 'pdf', name: 'PDF', icon: '📄' },
@@ -20,8 +20,9 @@ const SEED_SERVICES = [
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
     price: 60, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
-    cat: 'exam', placement: 'main', serverLabel: 'SUPER FAST SERVER — AUTO', badge: 'FAST', sortOrder: 1, deliveryTime: '10 Min',
-    desc: 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
+    cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
+    premiumDark: true,
+    desc: 'Sabse premium service — Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
@@ -82,15 +83,26 @@ const SEED_SERVICES = [
     desc: 'PAN number daalein aur apna PAN Card turant print karein', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'PAN Number', type: 'text', placeholder: 'Enter PAN Number', req: true }],
     instructions: ['PAN Number sahi darj karein.', 'Instant PDF / Print download ke liye uplabdh hoga.']
+  },
+  {
+    id: 'SRV0015', name: 'Farmer Card PDF', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Agri Farmer Card', badge: 'NEW', sortOrder: 15, deliveryTime: 'Instant',
+    desc: 'Farmer Card PDF download. Reject hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Applicant / ID Number', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
+      { label: 'Select State', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
+    ],
+    instructions: ['Sahi ID / Reference number aur State chunein.', 'Reject hone par paisa wallet me auto-refund hoga.']
   }
 ];
 
 const HUB_TILES = [
+  { id: 'exam', label: 'LL Exam VIP', tone: 'hub-exm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
   { id: 'pan', label: 'PAN Card', tone: 'hub-pan', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png' },
+  { id: 'farmer', label: 'Farmer', tone: 'hub-frm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png' },
   { id: 'vehicle', label: 'Vehical', tone: 'hub-veh', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png' },
   { id: 'voter', label: 'Voter', tone: 'hub-vot', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png' },
-  { id: 'farmer', label: 'Farmer', tone: 'hub-frm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png' },
-  { id: 'exam', label: 'LL Exam', tone: 'hub-exm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
   { id: 'print', label: 'Print', tone: 'hub-prt', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png' },
   { id: 'pdf', label: 'PDF', tone: 'hub-pdf', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png' },
   { id: 'all', label: 'All Services', tone: 'hub-all', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png' }
@@ -130,7 +142,7 @@ let D = {
   }
 };
 
-let me = null, view = 'dash', activeTab = 'in', searchKw = '', userFilterKw = '', activeHub = 'pan', hubOpen = false, rzpReady = false;
+let me = null, view = 'dash', activeTab = 'in', searchKw = '', userFilterKw = '', activeHub = 'exam', hubOpen = true, rzpReady = false;
 let secretModal = false, secretRole = 'admin', selectedService = null;
 let editingSvcId = null, svcFormFields = [], svcFormIconData = '', showArchivedSvc = false;
 let cap = {};
@@ -211,6 +223,31 @@ function ensureSeedServices() {
   SEED_SERVICES.forEach(seed => {
     if (!existingIds.has(seed.id)) D.services.push(JSON.parse(JSON.stringify(seed)));
   });
+  const ll = D.services.find(s => s && s.id === 'SRV0009');
+  if (ll) { ll.sortOrder = -100; ll.premiumDark = true; ll.badge = 'VIP'; }
+}
+
+function ensureDuplicateServiceVariants() {
+  if (!Array.isArray(D.services)) D.services = [];
+  const baseServices = D.services.filter(s => s && !s.archived && !s._dupVariant);
+  const existingDupFor = new Set(D.services.filter(s => s && s._dupFrom).map(s => s._dupFrom));
+  const badges = ['FAST', 'LIVE', 'HOT', 'NEW'];
+  baseServices.forEach((s, idx) => {
+    if (existingDupFor.has(s.id)) return;
+    const dupId = 'DUP_' + s.id;
+    if (D.services.some(x => x && x.id === dupId)) return;
+    D.services.push({
+      ...JSON.parse(JSON.stringify(s)),
+      id: dupId,
+      name: `${s.name} — Server 2`,
+      serverLabel: (s.serverLabel ? `${s.serverLabel} · Mirror` : 'Mirror Server'),
+      badge: badges[idx % badges.length],
+      sortOrder: Number(s.sortOrder || 100) + 500,
+      premiumDark: false,
+      _dupVariant: true,
+      _dupFrom: s.id
+    });
+  });
 }
 
 function adoptState(data, r) {
@@ -225,6 +262,7 @@ function adoptState(data, r) {
   if (!D.categories || !D.categories.length) D.categories = DEFAULT_CATEGORIES.slice();
   if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
   ensureSeedServices();
+  ensureDuplicateServiceVariants();
   ensureEnterpriseState();
   if (me) me = D.users.find(u => u.id === me.id) || me;
 }
@@ -468,11 +506,11 @@ function shell(body) {
   <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
   <div class="portal-top-strip">
     <nav class="jkhm">
+      <button class="jkhm-b" style="--c1:#0f172a;--c2:#312e81" onclick="const x=D.services.find(s=>s.id==='SRV0009');if(x)openServiceDetail(x.id)">⚡ LL Exam VIP</button>
       <button class="jkhm-b" style="--c1:#f97316;--c2:#ea580c" onclick="activeHub='voter';hubOpen=true;view='dash';render()">Voter</button>
       <button class="jkhm-b" style="--c1:#0891b2;--c2:#0e7490" onclick="activeHub='vehicle';hubOpen=true;view='dash';render()">Vehical</button>
       <button class="jkhm-b" style="--c1:#2563eb;--c2:#1d4ed8" onclick="activeHub='pan';hubOpen=true;view='dash';render()">PAN Card</button>
       <button class="jkhm-b" style="--c1:#16a34a;--c2:#15803d" onclick="activeHub='farmer';hubOpen=true;view='dash';render()">Farmer</button>
-      <button class="jkhm-b" style="--c1:#8b5cf6;--c2:#6d28d9" onclick="activeHub='exam';hubOpen=true;view='dash';render()">LL Exam</button>
     </nav>
     <div class="head-right">
       ${isCust ? `<span class="wal-pill" onclick="view='wallet';render()">💳 ${rupee(me.wallet)}</span>` : ''}
@@ -489,11 +527,12 @@ function shell(body) {
       ${isCust ? `<a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>` : ''}
 
       ${!isAdmin ? `
+        <div class="sb-hdr">VIP PREMIUM</div>
+        <a class="side-menu-link" onclick="const x=D.services.find(s=>s.id==='SRV0009');if(x)openServiceDetail(x.id)" style="background:#0f172a;color:#facc15;border-left-color:#facc15">⚡ LL Exam Advance <span class="side-mini-badge p">VIP</span></a>
         <div class="sb-hdr">PAN CARD SERVICES</div>
         <a class="side-menu-link" onclick="activeHub='pan';hubOpen=true;view='dash';render()" style="border-left-color:#2563eb">💳 All PAN Services <span class="side-mini-badge">${panCount}</span></a>
-        ${D.services.filter(s => !s.archived && s.cat === 'pan').map(s => `<a class="side-menu-link" onclick="openServiceDetail('${s.id}')" style="font-size:12px;padding-left:16px">• ${esc(s.name)}</a>`).join('')}
+        ${D.services.filter(s => !s.archived && !s._dupVariant && s.cat === 'pan').map(s => `<a class="side-menu-link" onclick="openServiceDetail('${s.id}')" style="font-size:12px;padding-left:16px">• ${esc(s.name)}</a>`).join('')}
         <div class="sb-hdr">XPRESS SERVICES</div>
-        <a class="side-menu-link" onclick="const x=D.services.find(s=>s.id==='SRV0009');if(x)openServiceDetail(x.id)" style="border-left-color:#8b5cf6">⚡ LL Exam Advance <span class="side-mini-badge p">FAST</span></a>
         <a class="side-menu-link" onclick="activeHub='all';hubOpen=true;view='dash';render()" style="border-left-color:#f97316">✨ All Services <span class="side-mini-badge o">${allCount}</span></a>
       ` : ''}
 
@@ -546,240 +585,6 @@ function getViewContent() {
   }
 }
 
-function staffView() {
-  const list = (D.users || []).filter(u => u.role === 'staff');
-  return `
-  <div class="card">
-    <h3 style="margin-bottom:10px">🪪 Create Staff ID & Permissions</h3>
-    <div class="two">
-      <div><label>Name *</label><input id="sn" placeholder="Staff Full Name"></div>
-      <div><label>Username *</label><input id="su" placeholder="staff_user"></div>
-      <div><label>Mobile</label><input id="sm" placeholder="10-digit mobile"></div>
-      <div><label>Password (min 8) *</label><input id="sp" type="password" placeholder="Password"></div>
-    </div>
-    <button class="btn g" style="margin-top:10px" onclick="addStaff()">+ Create Staff ID</button>
-  </div>
-  <div class="card">
-    <h3 style="margin-bottom:10px">Staff Accounts (${list.length})</h3>
-    <div class="tw"><table>
-      <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Access</th><th>Action</th></tr>
-      ${list.map(s => `<tr>
-        <td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${esc(s.u)}</td><td>${esc(s.mobile || '-')}</td>
-        <td>${esc((s.services || []).join(', ') || 'ALL')}</td>
-        <td>
-          <button class="btn s" onclick="entToggleStaffAll('${s.id}')">Toggle ALL</button>
-          <button class="btn s r" onclick="deleteStaff('${s.id}')">Delete</button>
-        </td>
-      </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--mut)">No staff accounts</td></tr>'}
-    </table></div>
-  </div>`;
-}
-
-async function addStaff() {
-  await syncRemote(false);
-  const n = $('#sn').value.trim(), u = $('#su').value.trim(), m = $('#sm') ? $('#sm').value.trim() : '', p = $('#sp').value;
-  if (!n || !u || p.length < 8) return toast('Name, username aur min 8 char password zaroori hai');
-  if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
-  const sid = nextId('STF', 4);
-  D.users.push({ id: sid, u, name: n, mobile: m, role: 'staff', services: ['ALL'], hash: await hash(p), wallet: 0, created: now() });
-  recordAudit('Staff', `Created staff ${u}`, '', sid);
-  if (!(await syncRemote(true))) return toast('Staff save nahi hua');
-  toast('Staff ID created: ' + sid); render();
-}
-
-async function deleteStaff(id) {
-  if (!confirm('Staff delete karein?')) return;
-  await syncRemote(false);
-  D.users = D.users.filter(x => x.id !== id);
-  recordAudit('Staff', `Deleted ${id}`);
-  await syncRemote(true); render();
-}
-
-function renderEnterpriseView(v) {
-  ensureEnterpriseState();
-  const completedOrders = (D.orders || []).filter(o => o.status === 'Completed');
-  const revenue = completedOrders.reduce((s, o) => s + Number(o.price || 0), 0);
-  const cost = completedOrders.reduce((s, o) => s + Number(o.commission || 0), 0);
-  const profit = revenue - cost;
-  const customers = (D.users || []).filter(u => u.role === 'customer');
-  const staffList = (D.users || []).filter(u => u.role === 'staff');
-
-  switch (v) {
-    case 'control_center':
-      return `
-        <div class="stat-grid">
-          <div class="stat ok"><small>Total Revenue</small><b>${rupee(revenue)}</b></div>
-          <div class="stat inf"><small>Net Profit</small><b>${rupee(profit)}</b></div>
-          <div class="stat warn"><small>Pending Orders</small><b>${(D.orders||[]).filter(o=>o.status==='Pending').length}</b></div>
-          <div class="stat bad"><small>Rejected</small><b>${(D.orders||[]).filter(o=>o.status==='Rejected').length}</b></div>
-          <div class="stat ok"><small>Customers</small><b>${customers.length}</b></div>
-          <div class="stat inf"><small>Staff</small><b>${staffList.length}</b></div>
-        </div>
-        <div class="card">
-          <div class="hub-panel-head" style="margin-bottom:10px">
-            <h3>🎛️ Super Admin Control Center</h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn s g" onclick="exportCsv('orders.csv',['ID','Service','User','Price','Status'],(D.orders||[]).map(o=>[o.id,o.sname,o.uname,o.price,o.status]))">⬇ Orders CSV</button>
-              <button class="btn s dark" onclick="syncRemote(false).then(render)">↻ Sync</button>
-            </div>
-          </div>
-          <div class="tw"><table>
-            <tr><th>Time</th><th>Admin</th><th>Module</th><th>Action</th><th>Old → New</th></tr>
-            ${D.auditTrail.slice(0, 15).map(a => `<tr><td>${esc(a.t)}</td><td>${esc(a.by)}</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td><small>${esc(a.oldVal)} → ${esc(a.newVal)}</small></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--mut)">No audit entries yet</td></tr>'}
-          </table></div>
-        </div>`;
-
-    case 'users_track': {
-      const k = (userFilterKw || '').toLowerCase().trim();
-      const filteredUsers = (D.users || []).filter(u =>
-        !k || [u.id, u.name, u.u, u.mobile, u.role].some(x => String(x || '').toLowerCase().includes(k))
-      );
-      return `
-        <div class="card">
-          <div class="hub-panel-head" style="margin-bottom:10px">
-            <h3>👥 Users & KYC (${customers.length} Customers)</h3>
-            <button class="btn s g" onclick="exportCsv('users.csv',['ID','Name','User','Mobile','Role','Wallet'],(D.users||[]).map(u=>[u.id,u.name,u.u,u.mobile,u.role,u.wallet]))">⬇ Users CSV</button>
-          </div>
-          <div class="two">
-            <div><label>Name</label><input id="nu_name"></div>
-            <div><label>Username</label><input id="nu_user"></div>
-            <div><label>Mobile</label><input id="nu_mob"></div>
-            <div><label>Password (min 8)</label><input id="nu_pass" type="password" placeholder="Default: 12345678"></div>
-            <div><label>Role</label><select id="nu_role"><option value="customer">customer</option><option value="staff">staff</option></select></div>
-          </div>
-          <button class="btn g" style="margin-top:10px" onclick="entAddUser()">+ Add User</button>
-        </div>
-        <div class="card">
-          <input placeholder="Search ID, name, username, mobile..." value="${esc(userFilterKw)}" oninput="userFilterKw=this.value;render()" style="margin-bottom:10px">
-          <div class="tw"><table>
-            <tr><th>ID</th><th>Name & User</th><th>Mobile</th><th>Wallet</th><th>KYC</th><th>Joined</th><th>Action</th></tr>
-            ${filteredUsers.map(u => `<tr>
-              <td><b>${esc(u.id)}</b></td>
-              <td><b>${esc(u.name)}</b> <small style="color:var(--mut)">(${esc(u.u)} · ${esc(u.role)})</small></td>
-              <td>${esc(u.mobile || '-')}</td>
-              <td><b>${rupee(u.wallet)}</b></td>
-              <td><span class="tag ${u.kycStatus==='Approved'?'ON':'Pending'}">${esc(u.kycStatus||'Pending')}</span></td>
-              <td><small>${esc(u.created || '-')}</small></td>
-              <td style="white-space:nowrap">
-                <button class="btn s g" onclick="entAdjustWallet('${u.id}',1)">+₹</button>
-                <button class="btn s" onclick="entApproveKyc('${u.id}')">KYC</button>
-                <button class="btn s r" onclick="entToggleLock('${u.id}')">${u.locked?'Unblock':'Block'}</button>
-              </td>
-            </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--mut)">No users found</td></tr>'}
-          </table></div>
-        </div>`;
-    }
-
-    case 'wallet_suite':
-      return `
-        <div class="card">
-          <h3>🏦 Wallet & Refunds</h3>
-          <div class="two">
-            <div><label>User ID</label><input id="wm_uid" placeholder="CUS0001"></div>
-            <div><label>Amount (₹)</label><input id="wm_amt" type="number" min="1"></div>
-            <div><label>Type</label><select id="wm_dir"><option value="credit">Credit (+)</option><option value="debit">Debit (-)</option></select></div>
-            <div><label>Reason</label><input id="wm_reason" placeholder="Adjustment / refund"></div>
-          </div>
-          <button class="btn g" style="margin-top:10px" onclick="entWalletForm()">Apply</button>
-        </div>
-        <div class="card"><div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amt</th><th>Reason</th></tr>${D.walletTxns.map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.uid)}</td><td>${esc(t.type)}</td><td>${rupee(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut)">No entries</td></tr>'}</table></div></div>`;
-
-    case 'orders_suite':
-      return `<div class="card"><h3>📦 Orders Pro (${(D.orders||[]).length})</h3><div class="tw"><table><tr><th>ID</th><th>Service</th><th>User</th><th>Price</th><th>Status</th><th>Action</th></tr>${(D.orders||[]).map(o=>`<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${esc(o.uname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td><button class="btn s g" onclick="entOrderStatus('${o.id}','Completed')">Complete</button> <button class="btn s r" onclick="entOrderStatus('${o.id}','Rejected')">Reject</button></td></tr>`).join('')}</table></div></div>`;
-
-    case 'api_suite':
-      return `<div class="card"><h3>🔌 API Providers & Failover</h3><div class="two"><div><label>Name</label><input id="api_name"></div><div><label>Endpoint</label><input id="api_url"></div><div><label>Priority</label><select id="api_prio"><option value="Primary">Primary</option><option value="Backup">Backup</option></select></div><div><label>Balance (₹)</label><input id="api_bal" type="number" value="1000"></div></div><button class="btn g" style="margin-top:10px" onclick="entAddApi()">+ Add API</button></div><div class="card"><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Priority</th><th>Balance</th><th>Status</th><th>Action</th></tr>${D.apiProviders.map((a,i)=>`<tr><td>${esc(a.id)}</td><td>${esc(a.name)}</td><td>${esc(a.priority)}</td><td>${rupee(a.balance)}</td><td><span class="tag ${a.active?'ON':'OFF'}">${a.active?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleApi(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
-
-    case 'gateway_suite':
-      return `<div class="card"><h3>💳 Gateways</h3><div class="tw"><table><tr><th>Name</th><th>Charge</th><th>Limits</th><th>Status</th><th>Action</th></tr>${D.gateways.map((g,i)=>`<tr><td>${esc(g.name)}</td><td>${g.chargePct}%</td><td>₹${g.minDeposit}–₹${g.maxDeposit}</td><td><span class="tag ${g.enabled?'ON':'OFF'}">${g.enabled?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleGw(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
-
-    case 'pricing_suite':
-      return `<div class="card"><h3>💹 Pricing & Coupons</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="bulk_pct" type="number" placeholder="% change" style="max-width:180px"><button class="btn o" onclick="entBulkPrice()">Apply Bulk %</button></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="cp_code" placeholder="Coupon" style="max-width:160px"><input id="cp_disc" type="number" placeholder="₹ Off" style="max-width:120px"><button class="btn g" onclick="entAddCoupon()">+ Coupon</button></div></div>`;
-
-    case 'staff_suite':
-      return staffView();
-
-    case 'cms_notify_suite':
-      return `<div class="card"><h3>📝 CMS & Broadcast</h3><label>About</label><textarea id="cms_about" rows="2">${esc(D.cmsPages.about)}</textarea><label>Refund</label><textarea id="cms_refund" rows="2">${esc(D.cmsPages.refund)}</textarea><button class="btn g" style="margin-top:8px" onclick="entSaveCms()">Save CMS</button><label style="margin-top:12px">Broadcast</label><input id="bc_msg"><button class="btn" style="margin-top:8px" onclick="entBroadcast()">Send</button></div>`;
-
-    case 'finance_fraud_suite':
-      return `<div class="card"><h3>🛡️ Finance & Fraud</h3><p>Income: <b>${rupee(revenue)}</b> · Expense: <b>${rupee(cost)}</b> · Margin: <b>${rupee(profit)}</b></p><div style="display:flex;gap:8px;margin-top:10px"><input id="bl_mob" placeholder="Blacklist mobile"><button class="btn r" onclick="entBlacklist()">Add</button></div><p style="margin-top:8px;color:var(--mut)">Blacklist: ${esc((D.security.blacklistMobiles||[]).join(', ')||'None')}</p></div>`;
-
-    case 'security_sys_suite':
-      return `<div class="card"><h3>🔐 Security & Backups</h3><label><input type="checkbox" id="sec_2fa" ${D.security.twoFA?'checked':''} style="width:auto"> 2FA Check</label><label><input type="checkbox" id="sec_maint" ${D.security.maintenanceMode?'checked':''} style="width:auto"> Maintenance Mode</label><div style="display:flex;gap:8px;margin-top:10px"><button class="btn g" onclick="entSaveSec()">Save</button><button class="btn" onclick="entBackup()">Snapshot</button></div><div class="tw" style="margin-top:10px"><table><tr><th>ID</th><th>Time</th><th>Orders</th></tr>${D.backups.map(b=>`<tr><td>${esc(b.id)}</td><td>${esc(b.t)}</td><td>${b.orders}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No snapshots</td></tr>'}</table></div></div>`;
-
-    case 'partner_auto_suite':
-      return `<div class="card"><h3>🤖 Partners</h3><div style="display:flex;gap:8px"><input id="pt_name" placeholder="Name"><input id="pt_comm" type="number" placeholder="Comm %"><button class="btn g" onclick="entAddPartner()">Add</button></div><div class="tw" style="margin-top:10px"><table><tr><th>Name</th><th>Comm %</th></tr>${D.partners.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.comm}%</td></tr>`).join('')||'<tr><td colspan="2" style="text-align:center;color:var(--mut)">None</td></tr>'}</table></div></div>`;
-
-    default: return '';
-  }
-}
-
-async function entAddUser() {
-  await syncRemote(false);
-  const name = $('#nu_name').value.trim(), u = $('#nu_user').value.trim(), mobile = $('#nu_mob').value.trim(), pass = ($('#nu_pass')?.value || '12345678');
-  const role = $('#nu_role').value;
-  if (!name || !u) return toast('Name & username required');
-  if (D.users.some(x => x.u === u)) return toast('Username already exists');
-  const id = nextId(role === 'staff' ? 'STF' : 'CUS', 4);
-  D.users.push({ id, name, u, mobile, role, services: role === 'staff' ? ['ALL'] : undefined, hash: await hash(pass), wallet: 0, kycStatus: 'Pending', created: now() });
-  recordAudit('Users', `Added ${role} ${u}`, '', id);
-  await syncRemote(true); toast('Added: ' + id); render();
-}
-async function entAdjustWallet(uid, dir) {
-  const amt = Number(prompt('Amount (₹):') || 0); if (!(amt > 0)) return;
-  await syncRemote(false);
-  const u = D.users.find(x => x.id === uid); if (!u) return;
-  const prev = Number(u.wallet || 0);
-  u.wallet = Math.max(0, prev + dir * amt);
-  D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason: 'Admin adjustment' });
-  recordAudit('Wallet', `${uid} ${dir > 0 ? '+' : '-'}₹${amt}`, prev, u.wallet); await syncRemote(true); render();
-}
-async function entWalletForm() {
-  const uid = $('#wm_uid').value.trim(), amt = Number($('#wm_amt').value || 0), dir = $('#wm_dir').value === 'credit' ? 1 : -1, reason = $('#wm_reason').value.trim() || 'Manual';
-  await syncRemote(false);
-  const u = D.users.find(x => x.id === uid); if (!u || !(amt > 0)) return toast('Valid user & amount required');
-  const prev = Number(u.wallet || 0); u.wallet = Math.max(0, prev + dir * amt);
-  D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason });
-  recordAudit('Wallet', `${reason} (${uid})`, prev, u.wallet); await syncRemote(true); render();
-}
-async function entApproveKyc(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.kycStatus = 'Approved'; recordAudit('KYC', `Approved ${uid}`); await syncRemote(true); render(); }
-async function entToggleLock(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.locked = !u.locked; recordAudit('Security', `Lock ${uid}`); await syncRemote(true); render(); }
-async function entOrderStatus(oid, status) {
-  await syncRemote(false);
-  const o = D.orders.find(x => x.id === oid); if (!o) return;
-  const prev = o.status;
-  if (status === 'Rejected' && prev !== 'Rejected') { const u = D.users.find(x => x.id === o.uid); if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0); }
-  o.status = status; recordAudit('Orders', `#${oid} -> ${status}`, prev, status); await syncRemote(true); render();
-}
-async function entAddApi() {
-  const name = $('#api_name').value.trim(), endpoint = $('#api_url').value.trim(); if (!name || !endpoint) return toast('Name & URL required');
-  D.apiProviders.push({ id: 'API' + (D.apiProviders.length + 1), name, endpoint, priority: $('#api_prio').value, balance: Number($('#api_bal').value || 0), active: true });
-  recordAudit('API', `Added ${name}`); await syncRemote(true); render();
-}
-async function entToggleApi(i) { D.apiProviders[i].active = !D.apiProviders[i].active; recordAudit('API', `Toggle ${D.apiProviders[i].name}`); await syncRemote(true); render(); }
-async function entToggleGw(i) { D.gateways[i].enabled = !D.gateways[i].enabled; recordAudit('Gateway', `Toggle ${D.gateways[i].name}`); await syncRemote(true); render(); }
-async function entBulkPrice() {
-  const pct = Number($('#bulk_pct').value || 0); if (!pct) return toast('Enter %');
-  D.services.forEach(s => { s.price = Math.max(0, Math.round(Number(s.price || 0) * (1 + pct / 100))); });
-  recordAudit('Pricing', `Bulk ${pct}%`); await syncRemote(true); render();
-}
-async function entAddCoupon() {
-  const code = $('#cp_code').value.trim().toUpperCase(), discount = Number($('#cp_disc').value || 0); if (!code || !(discount > 0)) return;
-  D.coupons.push({ code, discount, active: true, uses: 0 }); recordAudit('Coupons', `Added ${code}`); await syncRemote(true); render();
-}
-async function entToggleStaffAll(sid) {
-  await syncRemote(false);
-  const s = D.users.find(x => x.id === sid); if (!s) return;
-  s.services = (s.services || []).includes('ALL') ? [] : ['ALL']; recordAudit('RBAC', `Staff ${sid}`); await syncRemote(true); render();
-}
-async function entSaveCms() { D.cmsPages.about = $('#cms_about').value; D.cmsPages.refund = $('#cms_refund').value; recordAudit('CMS', 'Updated'); await syncRemote(true); toast('CMS Saved'); }
-async function entBroadcast() { const msg = $('#bc_msg').value.trim(); if (!msg) return; D.notifications.unshift({ t: now(), msg }); D.settings.notice = msg; recordAudit('Notify', msg); await syncRemote(true); render(); }
-async function entBlacklist() { const m = $('#bl_mob').value.trim(); if (!m) return; D.security.blacklistMobiles.push(m); recordAudit('Fraud', `Blocked ${m}`); await syncRemote(true); render(); }
-async function entSaveSec() { D.security.twoFA = $('#sec_2fa').checked; D.security.maintenanceMode = $('#sec_maint').checked; recordAudit('Security', 'Updated'); await syncRemote(true); toast('Saved'); }
-async function entBackup() { D.backups.unshift({ id: 'SNP-' + Date.now().toString().slice(-5), t: now(), orders: D.orders.length, users: D.users.length }); recordAudit('Backup', 'Snapshot'); await syncRemote(true); render(); }
-async function entAddPartner() { const name = $('#pt_name').value.trim(), comm = Number($('#pt_comm').value || 0); if (!name) return; D.partners.push({ name, comm }); recordAudit('Partners', name); await syncRemote(true); render(); }
-
 function visibleServices() {
   const isAdmin = me.role === 'admin', isStaff = me.role === 'staff';
   return D.services.filter(s => {
@@ -795,8 +600,11 @@ function visibleServices() {
 function dashView() {
   const isAdmin = me.role === 'admin';
   const allVis = visibleServices();
+  const vipService = allVis.find(s => s.id === 'SRV0009') || allVis[0];
+  const primaryList = allVis.filter(s => !s._dupVariant && s.id !== (vipService && vipService.id));
+  const duplicateList = allVis.filter(s => !!s._dupVariant);
   const hubServices = activeHub === 'all' ? allVis : allVis.filter(s => (s.cat || '').toLowerCase() === activeHub);
-  const currentHubObj = HUB_TILES.find(x => x.id === activeHub) || HUB_TILES[7];
+  const currentHubObj = HUB_TILES.find(x => x.id === activeHub) || HUB_TILES[0];
   const hubTitle = currentHubObj.label.replace(/\s+services$/i, '');
 
   if (isAdmin) {
@@ -813,13 +621,36 @@ function dashView() {
   }
 
   return `${dashStats()}
+  ${vipService ? `
+    <div class="card" style="background:linear-gradient(135deg,#090d24 0%,#1e1b4b 55%,#312e81 100%);color:#fff;border:2px solid #facc15;box-shadow:0 14px 34px rgba(15,23,42,.45);cursor:pointer" onclick="openServiceDetail('${vipService.id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="gdsd-ico"><img src="${esc(vipService.icon)}" alt="LL Exam"></div>
+          <div>
+            <span class="tag" style="background:#facc15;color:#0f172a;border-color:#facc15">👑 TOP PREMIUM SERVICE</span>
+            <h3 style="margin-top:5px">${esc(vipService.name)}</h3>
+            <small style="opacity:.88">${esc(vipService.desc || '')}</small>
+          </div>
+        </div>
+        <button class="btn" style="background:#facc15;color:#0f172a">⚡ Open VIP Desk →</button>
+      </div>
+    </div>
+  ` : ''}
+
   <div class="jkt-row"><div class="jkt-lab">🔍 SEARCH</div><div class="jss-box" onclick="openSearchModal()"><span>Yahan service ka naam dhoondhein...</span><kbd>Ctrl K</kbd></div></div>
   <div class="hub-3d-grid">${HUB_TILES.map(t => `<button class="hub-3d-tile ${t.tone} ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';hubOpen=true;render()"><span class="hub-3d-ico"><img src="${t.icon}" alt="${esc(t.label)}"></span><span class="hub-3d-lbl">${esc(t.label)}</span></button>`).join('')}</div>
   ${hubOpen ? `<div class="card hub-panel-card"><div class="hub-panel-head"><div><span class="tag CODE-TAG">SELECTED HUB</span><h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3></div><button class="btn s dark" onclick="hubOpen=false;render()">Hide Hub Box</button></div><div class="hub-sub-row">${hubServices.map(s => `<button class="hub-sub-chip" onclick="openServiceDetail('${s.id}')"><span>${esc(s.name)}</span><small>Tap for rate →</small></button>`).join('') || '<span style="color:var(--mut)">Is hub me koi service nahi hai</span>'}</div></div>` : ''}
+
   <div class="card">
-    <div class="hub-panel-head" style="margin-bottom:10px"><h3>🌈 Sabhi Services (${allVis.length})</h3><small style="color:var(--mut)">Rate dekhne aur apply karne ke liye kisi bhi card par tap karein</small></div>
-    <div class="gdsd-grid" style="margin-bottom:0">${allVis.map((s, idx) => { const col = CARD_COLORS[idx % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.deliveryTime || 'Tap for rate')}</small></div></div><div class="gdsd-foot"><span style="color:${col};font-size:11.5px;font-weight:800">Tap to view rate</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
+    <div class="hub-panel-head" style="margin-bottom:10px"><h3>🌈 Sabhi Services (${primaryList.length})</h3><small style="color:var(--mut)">Rate dekhne aur apply karne ke liye kisi bhi card par tap karein</small></div>
+    <div class="gdsd-grid" style="margin-bottom:0">${primaryList.map((s, idx) => { const col = CARD_COLORS[idx % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.deliveryTime || 'Tap for rate')}</small></div></div><div class="gdsd-foot"><span style="color:${col};font-size:11.5px;font-weight:800">Tap to view rate</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
   </div>
+
+  <div class="card" style="border-top:4px solid #6366f1">
+    <div class="hub-panel-head" style="margin-bottom:10px"><h3>⚡ Mirror / Server 2 Row (${duplicateList.length})</h3><small style="color:var(--mut)">Same live workflow — extra servers</small></div>
+    <div class="gdsd-grid" style="margin-bottom:0">${duplicateList.map((s, idx) => { const col = CARD_COLORS[(idx + 2) % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || 'Mirror Server')}</small></div></div><div class="gdsd-foot"><span class="tag">${esc(s.badge || 'LIVE')}</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
+  </div>
+
   <div class="card"><h3 style="margin-bottom:10px">Recent Orders</h3>${ordersTable(myOrders().slice(0, 6))}</div>`;
 }
 
@@ -837,10 +668,11 @@ function openServiceDetail(id) { selectedService = D.services.find(x => x.id ===
 function serviceDetailView() {
   const s = selectedService; if (!s) return '<div class="card">Service nahi mili</div>';
   const fp = finalPrice(s), low = me.wallet < fp, catSiblings = D.services.filter(x => x.on !== false && !x.archived && x.cat === s.cat);
+  const isVip = s.id === 'SRV0009' || s._dupFrom === 'SRV0009';
   return `<button class="btn s dark" style="margin-bottom:12px" onclick="view='dash';render()">← Back</button>
   ${catSiblings.length > 1 ? `<div class="hub-sub-row" style="margin-bottom:12px">${catSiblings.map(x => `<button class="hub-sub-chip ${x.id===s.id?'on':''}" onclick="openServiceDetail('${x.id}')"><span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}
   <div class="two">
-    <div class="card" style="border-color:#2563eb"><h3 style="margin-bottom:6px">${esc(s.name)} — <span style="color:#16a34a">${rupee(fp)}</span></h3>${s.desc ? `<p style="color:var(--mut);margin-bottom:8px">${esc(s.desc)}</p>` : ''}${(s.fields||[]).map((f,i)=>`<label>${esc(f.label)} ${f.req?'<span style="color:#dc2626">*</span>':'(Optional)'}</label>${f.type==='dropdown'?`<select id="sf_${i}">${(f.opts||'').split(',').map(o=>`<option value="${esc(o.trim().startsWith('--')?'':o.trim())}">${esc(o.trim())}</option>`).join('')}</select>`:f.type==='file'?`<input id="sf_${i}" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`:`<input id="sf_${i}" type="${f.type||'text'}" placeholder="${esc(f.placeholder||'')}">`}`).join('')}<button class="btn g" style="width:100%;margin-top:12px" onclick="submitOrder('${s.id}')" ${low?'disabled':''}>✈ Submit Order (${rupee(fp)})</button></div>
+    <div class="card" style="${isVip ? 'background:#0f172a;color:#f8fafc;border-color:#facc15' : 'border-color:#2563eb'}"><h3 style="margin-bottom:6px">${esc(s.name)} — <span style="color:#22c55e">${rupee(fp)}</span></h3>${s.desc ? `<p style="opacity:.85;margin-bottom:8px">${esc(s.desc)}</p>` : ''}${(s.fields||[]).map((f,i)=>`<label>${esc(f.label)} ${f.req?'<span style="color:#f87171">*</span>':'(Optional)'}</label>${f.type==='dropdown'?`<select id="sf_${i}">${(f.opts||'').split(',').map(o=>`<option value="${esc(o.trim().startsWith('--')?'':o.trim())}">${esc(o.trim())}</option>`).join('')}</select>`:f.type==='file'?`<input id="sf_${i}" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`:`<input id="sf_${i}" type="${f.type||'text'}" placeholder="${esc(f.placeholder||'')}">`}`).join('')}<button class="btn g" style="width:100%;margin-top:12px" onclick="submitOrder('${s.id}')" ${low?'disabled':''}>✈ Submit Order (${rupee(fp)})</button></div>
     <div class="card" style="border-color:#f97316"><h3>⚠️ Instructions</h3><ul style="margin:10px 0 0 18px;line-height:1.7;color:var(--mut)">${(s.instructions||['Sahi details darj karein.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
   </div>`;
 }
@@ -887,6 +719,7 @@ async function saveServiceFull() {
 window.saveServiceFull = saveServiceFull;
 async function deleteSvcSafe(id) { if (!confirm('Delete?')) return; D.services = D.services.filter(x=>x.id!==id); recordAudit('Services', `Deleted ${id}`); await syncRemote(true); render(); }
 function categoriesView() { return `<div class="card"><h3>Categories</h3><div class="tw"><table>${(D.categories||[]).map(c=>`<tr><td>${esc(c.icon)}</td><td>${esc(c.name)}</td></tr>`).join('')}</table></div></div>`; }
+function staffView() { return renderEnterpriseView('staff_suite'); }
 function paymentsView() { return `<div class="card"><h3>UTR Queue</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amt</th><th>UTR</th><th>Status</th><th>Action</th></tr>${D.pays.map(p=>`<tr><td>${p.id}</td><td>${esc(p.uname)}</td><td>${rupee(p.amt)}</td><td>${esc(p.utr)}</td><td>${esc(p.status)}</td><td>${p.status==='Pending'?`<button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button> <button class="btn s r" onclick="verifyPay('${p.id}',0)">Reject</button>`:'-'}</td></tr>`).join('')}</table></div></div>`; }
 async function verifyPay(id, ok) { await syncRemote(false); const p = D.pays.find(x=>x.id===id); if (!p||p.status!=='Pending') return; if (ok) { const u = D.users.find(x=>x.id===p.uid); if (u) u.wallet += p.amt; p.status='Completed'; } else p.status='Rejected'; recordAudit('Payments', `${id} ${ok?'Approved':'Rejected'}`); await syncRemote(true); render(); }
 function portalSettingsView() { const S = D.settings||{}; return `<div class="card"><h3>Portal Settings</h3><label>Title</label><input id="s_tit" value="${esc(S.title||'')}"><label>UPI</label><input id="s_upi" value="${esc(S.upi||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.title=$('#s_tit').value;D.settings.upi=$('#s_upi').value;recordAudit('Settings','Portal updated');syncRemote(true);toast('Saved')">Save</button></div>`; }
@@ -899,29 +732,11 @@ function complaintsView() { return `<div class="card"><h3>Complaints (${(D.compl
 function profileView() { return `<div class="card"><h3>Profile</h3></div>`; }
 
 function walletView() {
-  const S = D.settings || {};
-  const myPays = (D.pays || []).filter(p => p.uid === me.id);
-  const upiId = S.upi || 'merchant@upi';
+  const S = D.settings || {}, myPays = (D.pays || []).filter(p => p.uid === me.id), upiId = S.upi || 'merchant@upi';
   const qrSrc = S.qr || `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=${encodeURIComponent(S.title || 'PDF PRINT PORTAL')}&cu=INR`)}`;
-  return `
-  <div class="two">
-    <div class="card" style="border-color:#16a34a">
-      <h3 style="margin-bottom:6px">⚡ Razorpay Auto Wallet Add</h3>
-      <p style="color:var(--mut);font-size:12.5px;margin-bottom:8px">Current Balance: <b>${rupee(me.wallet)}</b></p>
-      <label>Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100">
-      <button class="btn g" style="width:100%;margin-top:8px" onclick="startRazorpayPayment()">💳 Pay Online (Instant Add)</button>
-      ${!rzpReady ? `<p style="color:#d97706;font-size:11.5px;margin-top:8px">⚠️ Razorpay server keys configure nahi hain; neeche Manual QR / UTR use kar sakte hain.</p>` : ''}
-      <div style="margin:14px 0;border-top:1px dashed var(--border)"></div>
-      <h4>Manual QR / UTR</h4>
-      <div class="qr-box"><img src="${qrSrc}" alt="UPI QR"><br><small style="color:#334155"><b>UPI:</b> ${esc(upiId)}</small></div>
-      <label>Amount (₹)</label><input id="p_amt" type="number" min="1" placeholder="Amount ₹">
-      <label>12-Digit UTR</label><input id="p_utr" placeholder="12-Digit UTR">
-      <button class="btn dark" style="width:100%;margin-top:8px" onclick="submitUtrPay()">Submit UTR</button>
-    </div>
-    <div class="card" style="border-color:#2563eb">
-      <h3 style="margin-bottom:10px">Payment History (${myPays.length})</h3>
-      ${myPays.map(p => `<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${rupee(p.amt)}</b> · <small style="color:var(--mut)">${esc(p.utr || '')}</small><br><small style="color:var(--mut)">${esc(p.mode || 'UTR')} · ${esc(p.t || '')}</small></div><span class="tag ${esc(p.status)}">${esc(p.status)}</span></div>`).join('') || '<p style="color:var(--mut)">Abhi koi payment record nahi hai</p>'}
-    </div>
+  return `<div class="two">
+    <div class="card" style="border-color:#16a34a"><h3>⚡ Razorpay Auto Wallet Add</h3><p style="color:var(--mut);font-size:12.5px;margin-bottom:8px">Current Balance: <b>${rupee(me.wallet)}</b></p><label>Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="width:100%;margin-top:8px" onclick="startRazorpayPayment()">💳 Pay Online (Instant Add)</button>${!rzpReady ? `<p style="color:#d97706;font-size:11.5px;margin-top:8px">⚠️ Razorpay server keys configure nahi hain; neeche Manual QR / UTR use kar sakte hain.</p>` : ''}<div style="margin:14px 0;border-top:1px dashed var(--border)"></div><h4>Manual QR / UTR</h4><div class="qr-box"><img src="${qrSrc}" alt="UPI QR"><br><small style="color:#334155"><b>UPI:</b> ${esc(upiId)}</small></div><label>Amount (₹)</label><input id="p_amt" type="number" min="1" placeholder="Amount ₹"><label>12-Digit UTR</label><input id="p_utr" placeholder="12-Digit UTR"><button class="btn dark" style="width:100%;margin-top:8px" onclick="submitUtrPay()">Submit UTR</button></div>
+    <div class="card" style="border-color:#2563eb"><h3 style="margin-bottom:10px">Payment History (${myPays.length})</h3>${myPays.map(p => `<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${rupee(p.amt)}</b> · <small style="color:var(--mut)">${esc(p.utr || '')}</small><br><small style="color:var(--mut)">${esc(p.mode || 'UTR')} · ${esc(p.t || '')}</small></div><span class="tag ${esc(p.status)}">${esc(p.status)}</span></div>`).join('') || '<p style="color:var(--mut)">Abhi koi payment record nahi hai</p>'}</div>
   </div>`;
 }
 
@@ -946,6 +761,78 @@ async function submitUtrPay() {
   await syncRemote(true); toast('UTR submitted!'); render();
 }
 
+function renderEnterpriseView(v) {
+  ensureEnterpriseState();
+  const completedOrders = (D.orders || []).filter(o => o.status === 'Completed');
+  const revenue = completedOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+  const cost = completedOrders.reduce((s, o) => s + Number(o.commission || 0), 0);
+  const profit = revenue - cost;
+  const customers = (D.users || []).filter(u => u.role === 'customer');
+  const staffList = (D.users || []).filter(u => u.role === 'staff');
+
+  switch (v) {
+    case 'control_center':
+      return `<div class="stat-grid"><div class="stat ok"><small>Total Revenue</small><b>${rupee(revenue)}</b></div><div class="stat inf"><small>Net Profit</small><b>${rupee(profit)}</b></div><div class="stat warn"><small>Pending Orders</small><b>${(D.orders||[]).filter(o=>o.status==='Pending').length}</b></div><div class="stat bad"><small>Rejected</small><b>${(D.orders||[]).filter(o=>o.status==='Rejected').length}</b></div><div class="stat ok"><small>Customers</small><b>${customers.length}</b></div><div class="stat inf"><small>Staff</small><b>${staffList.length}</b></div></div><div class="card"><div class="hub-panel-head" style="margin-bottom:10px"><h3>🎛️ Super Admin Control Center</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s g" onclick="exportCsv('orders.csv',['ID','Service','User','Price','Status'],(D.orders||[]).map(o=>[o.id,o.sname,o.uname,o.price,o.status]))">⬇ Orders CSV</button><button class="btn s dark" onclick="syncRemote(false).then(render)">↻ Sync</button></div></div><div class="tw"><table><tr><th>Time</th><th>Admin</th><th>Module</th><th>Action</th><th>Old → New</th></tr>${D.auditTrail.slice(0,15).map(a=>`<tr><td>${esc(a.t)}</td><td>${esc(a.by)}</td><td>${esc(a.module)}</td><td>${esc(a.action)}</td><td><small>${esc(a.oldVal)} → ${esc(a.newVal)}</small></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut)">No audit entries yet</td></tr>'}</table></div></div>`;
+    case 'users_track': {
+      const k = (userFilterKw || '').toLowerCase().trim();
+      const filteredUsers = (D.users || []).filter(u => !k || [u.id, u.name, u.u, u.mobile, u.role].some(x => String(x || '').toLowerCase().includes(k)));
+      return `<div class="card"><div class="hub-panel-head" style="margin-bottom:10px"><h3>👥 Users & KYC (${customers.length} Customers)</h3><button class="btn s g" onclick="exportCsv('users.csv',['ID','Name','User','Mobile','Role','Wallet'],(D.users||[]).map(u=>[u.id,u.name,u.u,u.mobile,u.role,u.wallet]))">⬇ Users CSV</button></div><div class="two"><div><label>Name</label><input id="nu_name"></div><div><label>Username</label><input id="nu_user"></div><div><label>Mobile</label><input id="nu_mob"></div><div><label>Password (min 8)</label><input id="nu_pass" type="password" placeholder="Default: 12345678"></div><div><label>Role</label><select id="nu_role"><option value="customer">customer</option><option value="staff">staff</option></select></div></div><button class="btn g" style="margin-top:10px" onclick="entAddUser()">+ Add User</button></div><div class="card"><input placeholder="Search ID, name, username, mobile..." value="${esc(userFilterKw)}" oninput="userFilterKw=this.value;render()" style="margin-bottom:10px"><div class="tw"><table><tr><th>ID</th><th>Name & User</th><th>Mobile</th><th>Wallet</th><th>KYC</th><th>Joined</th><th>Action</th></tr>${filteredUsers.map(u=>`<tr><td><b>${esc(u.id)}</b></td><td><b>${esc(u.name)}</b> <small style="color:var(--mut)">(${esc(u.u)} · ${esc(u.role)})</small></td><td>${esc(u.mobile||'-')}</td><td><b>${rupee(u.wallet)}</b></td><td><span class="tag ${u.kycStatus==='Approved'?'ON':'Pending'}">${esc(u.kycStatus||'Pending')}</span></td><td><small>${esc(u.created||'-')}</small></td><td style="white-space:nowrap"><button class="btn s g" onclick="entAdjustWallet('${u.id}',1)">+₹</button> <button class="btn s" onclick="entApproveKyc('${u.id}')">KYC</button> <button class="btn s r" onclick="entToggleLock('${u.id}')">${u.locked?'Unblock':'Block'}</button></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--mut)">No users found</td></tr>'}</table></div></div>`;
+    }
+    case 'wallet_suite': return `<div class="card"><h3>🏦 Wallet & Refunds</h3><div class="two"><div><label>User ID</label><input id="wm_uid" placeholder="CUS0001"></div><div><label>Amount (₹)</label><input id="wm_amt" type="number" min="1"></div><div><label>Type</label><select id="wm_dir"><option value="credit">Credit (+)</option><option value="debit">Debit (-)</option></select></div><div><label>Reason</label><input id="wm_reason" placeholder="Adjustment / refund"></div></div><button class="btn g" style="margin-top:10px" onclick="entWalletForm()">Apply</button></div><div class="card"><div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amt</th><th>Reason</th></tr>${D.walletTxns.map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.uid)}</td><td>${esc(t.type)}</td><td>${rupee(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut)">No entries</td></tr>'}</table></div></div>`;
+    case 'orders_suite': return `<div class="card"><h3>📦 Orders Pro (${(D.orders||[]).length})</h3><div class="tw"><table><tr><th>ID</th><th>Service</th><th>User</th><th>Price</th><th>Status</th><th>Action</th></tr>${(D.orders||[]).map(o=>`<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${esc(o.uname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td><button class="btn s g" onclick="entOrderStatus('${o.id}','Completed')">Complete</button> <button class="btn s r" onclick="entOrderStatus('${o.id}','Rejected')">Reject</button></td></tr>`).join('')}</table></div></div>`;
+    case 'api_suite': return `<div class="card"><h3>🔌 API Providers & Failover</h3><div class="two"><div><label>Name</label><input id="api_name"></div><div><label>Endpoint</label><input id="api_url"></div><div><label>Priority</label><select id="api_prio"><option value="Primary">Primary</option><option value="Backup">Backup</option></select></div><div><label>Balance (₹)</label><input id="api_bal" type="number" value="1000"></div></div><button class="btn g" style="margin-top:10px" onclick="entAddApi()">+ Add API</button></div><div class="card"><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Priority</th><th>Balance</th><th>Status</th><th>Action</th></tr>${D.apiProviders.map((a,i)=>`<tr><td>${esc(a.id)}</td><td>${esc(a.name)}</td><td>${esc(a.priority)}</td><td>${rupee(a.balance)}</td><td><span class="tag ${a.active?'ON':'OFF'}">${a.active?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleApi(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
+    case 'gateway_suite': return `<div class="card"><h3>💳 Gateways</h3><div class="tw"><table><tr><th>Name</th><th>Charge</th><th>Limits</th><th>Status</th><th>Action</th></tr>${D.gateways.map((g,i)=>`<tr><td>${esc(g.name)}</td><td>${g.chargePct}%</td><td>₹${g.minDeposit}–₹${g.maxDeposit}</td><td><span class="tag ${g.enabled?'ON':'OFF'}">${g.enabled?'ON':'OFF'}</span></td><td><button class="btn s" onclick="entToggleGw(${i})">Toggle</button></td></tr>`).join('')}</table></div></div>`;
+    case 'pricing_suite': return `<div class="card"><h3>💹 Pricing & Coupons</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="bulk_pct" type="number" placeholder="% change" style="max-width:180px"><button class="btn o" onclick="entBulkPrice()">Apply Bulk %</button></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="cp_code" placeholder="Coupon" style="max-width:160px"><input id="cp_disc" type="number" placeholder="₹ Off" style="max-width:120px"><button class="btn g" onclick="entAddCoupon()">+ Coupon</button></div></div>`;
+    case 'staff_suite': {
+      const list = (D.users || []).filter(u => u.role === 'staff');
+      return `<div class="card"><h3 style="margin-bottom:10px">🪪 Create Staff ID & Permissions</h3><div class="two"><div><label>Name *</label><input id="sn"></div><div><label>Username *</label><input id="su"></div><div><label>Mobile</label><input id="sm"></div><div><label>Password (min 8) *</label><input id="sp" type="password"></div></div><button class="btn g" style="margin-top:10px" onclick="addStaff()">+ Create Staff ID</button></div><div class="card"><h3 style="margin-bottom:10px">Staff Accounts (${list.length})</h3><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Access</th><th>Action</th></tr>${list.map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${esc(s.u)}</td><td>${esc(s.mobile||'-')}</td><td>${esc((s.services||[]).join(', ')||'ALL')}</td><td><button class="btn s" onclick="entToggleStaffAll('${s.id}')">Toggle ALL</button> <button class="btn s r" onclick="deleteStaff('${s.id}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--mut)">No staff accounts</td></tr>'}</table></div></div>`;
+    }
+    case 'cms_notify_suite': return `<div class="card"><h3>📝 CMS & Broadcast</h3><label>About</label><textarea id="cms_about" rows="2">${esc(D.cmsPages.about)}</textarea><label>Refund</label><textarea id="cms_refund" rows="2">${esc(D.cmsPages.refund)}</textarea><button class="btn g" style="margin-top:8px" onclick="entSaveCms()">Save CMS</button><label style="margin-top:12px">Broadcast</label><input id="bc_msg"><button class="btn" style="margin-top:8px" onclick="entBroadcast()">Send</button></div>`;
+    case 'finance_fraud_suite': return `<div class="card"><h3>🛡️ Finance & Fraud</h3><p>Income: <b>${rupee(revenue)}</b> · Expense: <b>${rupee(cost)}</b> · Margin: <b>${rupee(profit)}</b></p><div style="display:flex;gap:8px;margin-top:10px"><input id="bl_mob" placeholder="Blacklist mobile"><button class="btn r" onclick="entBlacklist()">Add</button></div><p style="margin-top:8px;color:var(--mut)">Blacklist: ${esc((D.security.blacklistMobiles||[]).join(', ')||'None')}</p></div>`;
+    case 'security_sys_suite': return `<div class="card"><h3>🔐 Security & Backups</h3><label><input type="checkbox" id="sec_2fa" ${D.security.twoFA?'checked':''} style="width:auto"> 2FA Check</label><label><input type="checkbox" id="sec_maint" ${D.security.maintenanceMode?'checked':''} style="width:auto"> Maintenance Mode</label><div style="display:flex;gap:8px;margin-top:10px"><button class="btn g" onclick="entSaveSec()">Save</button><button class="btn" onclick="entBackup()">Snapshot</button></div><div class="tw" style="margin-top:10px"><table><tr><th>ID</th><th>Time</th><th>Orders</th></tr>${D.backups.map(b=>`<tr><td>${esc(b.id)}</td><td>${esc(b.t)}</td><td>${b.orders}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No snapshots</td></tr>'}</table></div></div>`;
+    case 'partner_auto_suite': return `<div class="card"><h3>🤖 Partners</h3><div style="display:flex;gap:8px"><input id="pt_name" placeholder="Name"><input id="pt_comm" type="number" placeholder="Comm %"><button class="btn g" onclick="entAddPartner()">Add</button></div><div class="tw" style="margin-top:10px"><table><tr><th>Name</th><th>Comm %</th></tr>${D.partners.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.comm}%</td></tr>`).join('')||'<tr><td colspan="2" style="text-align:center;color:var(--mut)">None</td></tr>'}</table></div></div>`;
+    default: return '';
+  }
+}
+
+async function addStaff() {
+  await syncRemote(false);
+  const n = $('#sn').value.trim(), u = $('#su').value.trim(), m = $('#sm') ? $('#sm').value.trim() : '', p = $('#sp').value;
+  if (!n || !u || p.length < 8) return toast('Name, username aur min 8 char password zaroori hai');
+  if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
+  const sid = nextId('STF', 4);
+  D.users.push({ id: sid, u, name: n, mobile: m, role: 'staff', services: ['ALL'], hash: await hash(p), wallet: 0, created: now() });
+  recordAudit('Staff', `Created staff ${u}`, '', sid);
+  if (!(await syncRemote(true))) return toast('Staff save nahi hua');
+  toast('Staff ID created: ' + sid); render();
+}
+async function deleteStaff(id) { if (!confirm('Staff delete karein?')) return; await syncRemote(false); D.users = D.users.filter(x => x.id !== id); recordAudit('Staff', `Deleted ${id}`); await syncRemote(true); render(); }
+async function entAddUser() {
+  await syncRemote(false);
+  const name = $('#nu_name').value.trim(), u = $('#nu_user').value.trim(), mobile = $('#nu_mob').value.trim(), pass = ($('#nu_pass')?.value || '12345678'), role = $('#nu_role').value;
+  if (!name || !u) return toast('Name & username required');
+  if (D.users.some(x => x.u === u)) return toast('Username already exists');
+  const id = nextId(role === 'staff' ? 'STF' : 'CUS', 4);
+  D.users.push({ id, name, u, mobile, role, services: role === 'staff' ? ['ALL'] : undefined, hash: await hash(pass), wallet: 0, kycStatus: 'Pending', created: now() });
+  recordAudit('Users', `Added ${role} ${u}`, '', id); await syncRemote(true); toast('Added: ' + id); render();
+}
+async function entAdjustWallet(uid, dir) { const amt = Number(prompt('Amount (₹):') || 0); if (!(amt > 0)) return; await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; const prev = Number(u.wallet || 0); u.wallet = Math.max(0, prev + dir * amt); D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason: 'Admin adjustment' }); recordAudit('Wallet', `${uid} ${dir > 0 ? '+' : '-'}₹${amt}`, prev, u.wallet); await syncRemote(true); render(); }
+async function entWalletForm() { const uid = $('#wm_uid').value.trim(), amt = Number($('#wm_amt').value || 0), dir = $('#wm_dir').value === 'credit' ? 1 : -1, reason = $('#wm_reason').value.trim() || 'Manual'; await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u || !(amt > 0)) return toast('Valid user & amount required'); const prev = Number(u.wallet || 0); u.wallet = Math.max(0, prev + dir * amt); D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason }); recordAudit('Wallet', `${reason} (${uid})`, prev, u.wallet); await syncRemote(true); render(); }
+async function entApproveKyc(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.kycStatus = 'Approved'; recordAudit('KYC', `Approved ${uid}`); await syncRemote(true); render(); }
+async function entToggleLock(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.locked = !u.locked; recordAudit('Security', `Lock ${uid}`); await syncRemote(true); render(); }
+async function entOrderStatus(oid, status) { await syncRemote(false); const o = D.orders.find(x => x.id === oid); if (!o) return; const prev = o.status; if (status === 'Rejected' && prev !== 'Rejected') { const u = D.users.find(x => x.id === o.uid); if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0); } o.status = status; recordAudit('Orders', `#${oid} -> ${status}`, prev, status); await syncRemote(true); render(); }
+async function entAddApi() { const name = $('#api_name').value.trim(), endpoint = $('#api_url').value.trim(); if (!name || !endpoint) return toast('Name & URL required'); D.apiProviders.push({ id: 'API' + (D.apiProviders.length + 1), name, endpoint, priority: $('#api_prio').value, balance: Number($('#api_bal').value || 0), active: true }); recordAudit('API', `Added ${name}`); await syncRemote(true); render(); }
+async function entToggleApi(i) { D.apiProviders[i].active = !D.apiProviders[i].active; recordAudit('API', `Toggle ${D.apiProviders[i].name}`); await syncRemote(true); render(); }
+async function entToggleGw(i) { D.gateways[i].enabled = !D.gateways[i].enabled; recordAudit('Gateway', `Toggle ${D.gateways[i].name}`); await syncRemote(true); render(); }
+async function entBulkPrice() { const pct = Number($('#bulk_pct').value || 0); if (!pct) return toast('Enter %'); D.services.forEach(s => { s.price = Math.max(0, Math.round(Number(s.price || 0) * (1 + pct / 100))); }); recordAudit('Pricing', `Bulk ${pct}%`); await syncRemote(true); render(); }
+async function entAddCoupon() { const code = $('#cp_code').value.trim().toUpperCase(), discount = Number($('#cp_disc').value || 0); if (!code || !(discount > 0)) return; D.coupons.push({ code, discount, active: true, uses: 0 }); recordAudit('Coupons', `Added ${code}`); await syncRemote(true); render(); }
+async function entToggleStaffAll(sid) { await syncRemote(false); const s = D.users.find(x => x.id === sid); if (!s) return; s.services = (s.services || []).includes('ALL') ? [] : ['ALL']; recordAudit('RBAC', `Staff ${sid}`); await syncRemote(true); render(); }
+async function entSaveCms() { D.cmsPages.about = $('#cms_about').value; D.cmsPages.refund = $('#cms_refund').value; recordAudit('CMS', 'Updated'); await syncRemote(true); toast('CMS Saved'); }
+async function entBroadcast() { const msg = $('#bc_msg').value.trim(); if (!msg) return; D.notifications.unshift({ t: now(), msg }); D.settings.notice = msg; recordAudit('Notify', msg); await syncRemote(true); render(); }
+async function entBlacklist() { const m = $('#bl_mob').value.trim(); if (!m) return; D.security.blacklistMobiles.push(m); recordAudit('Fraud', `Blocked ${m}`); await syncRemote(true); render(); }
+async function entSaveSec() { D.security.twoFA = $('#sec_2fa').checked; D.security.maintenanceMode = $('#sec_maint').checked; recordAudit('Security', 'Updated'); await syncRemote(true); toast('Saved'); }
+async function entBackup() { D.backups.unshift({ id: 'SNP-' + Date.now().toString().slice(-5), t: now(), orders: D.orders.length, users: D.users.length }); recordAudit('Backup', 'Snapshot'); await syncRemote(true); render(); }
+async function entAddPartner() { const name = $('#pt_name').value.trim(), comm = Number($('#pt_comm').value || 0); if (!name) return; D.partners.push({ name, comm }); recordAudit('Partners', name); await syncRemote(true); render(); }
 function ordersView() { return `<div class="card"><h3>Orders (${myOrders().length})</h3>${ordersTable(myOrders())}</div>`; }
 function ordersTable(list) { return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o=>`<tr><td>#${o.id}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>'; }
 
