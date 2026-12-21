@@ -302,12 +302,10 @@ function authView() {
       <div class="tn-tag">UPDATE</div>
       <div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div>
     </div>
-
     <div class="auth-topbar">
       <div>🛡️ ${esc(S.title || 'PDF PRINT PORTAL')}</div>
       <button class="auth-home-pill" onclick="location.reload()">🏠 Home</button>
     </div>
-
     <div class="auth-center">
       <div class="login-card-3d">
         <div class="stage-left">
@@ -320,38 +318,28 @@ function authView() {
             <h1 style="font-size:24px;margin:4px 0 6px">${esc(S.title || 'PDF PRINT PORTAL')}</h1>
             <p style="opacity:.9;font-size:12.5px">${esc(S.sub || '')}</p>
           </div>
-
-          <div>
-            ${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}
-          </div>
-
+          <div>${pills.map(p => `<div class="feature-pill">${esc(p)}</div>`).join('')}</div>
           <div class="stats-3d-row">
             <div class="stats-3d-box"><b>${D.users.filter(u => u.role === 'customer').length}+</b><small>Members</small></div>
             <div class="stats-3d-box"><b>${D.orders.length}+</b><small>Orders</small></div>
             <div class="stats-3d-box"><b>24×7</b><small>Support</small></div>
           </div>
         </div>
-
         <div class="stage-right">
           <div style="text-align:center">
             <h2 style="margin-bottom:2px">${esc(S.loginHeading || '👤 Member Login')}</h2>
             <p style="color:#64748b;font-size:12px">${esc(S.loginSub || 'Apne account me Login karein')}</p>
           </div>
-
           <div class="warn-note-3d">
             <b>⚠️ Zaroori Soochna:</b> Password bhool gaye to Admin / Support Desk se sampark karein. Reject hone par paisa wallet me auto-refund hota hai.
           </div>
-
           <div class="sub-tabs">
             <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">➔ Login</button>
             <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
           </div>
-
           ${activeTab === 'in' ? `
-            <label>Mobile / Username</label>
-            <input id="u_name" placeholder="Mobile Number ya Username">
-            <label>Password</label>
-            <input id="u_pass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')custLogin()">
+            <label>Mobile / Username</label><input id="u_name" placeholder="Mobile Number ya Username">
+            <label>Password</label><input id="u_pass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')custLogin()">
             <div class="captcha-3d-box">
               <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
               <input id="u_cap" inputmode="numeric" placeholder="Answer">
@@ -370,18 +358,15 @@ function authView() {
             </div>
             <button class="btn-3d-primary" style="background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 5px 0 #166534" onclick="custReg()">+ Naya Account Banayein</button>
           `}
-
           <div class="social-stack-3d">
             <a class="wa-btn-3d" href="${waHref}" target="_blank" rel="noopener">💬 WhatsApp Channel Join Karein</a>
             <a class="tg-btn-3d" href="${tgHref}" target="_blank" rel="noopener">✈️ Telegram Bot — Official Portal Bot</a>
           </div>
-
           <div class="portal-link-card-3d">
             <small>🌐 Aapka Official Portal Link</small>
             <b>${esc(hostLabel)}</b>
             <small>Bookmark karke rakhein — Fast & Secure</small>
           </div>
-
           <div style="text-align:center;margin-top:4px">
             <a onclick="secretModal=true;render()" style="font-size:11px;color:#64748b">⚡ System Gateway</a>
           </div>
@@ -470,13 +455,15 @@ function shell(body) {
       <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
       ${isCust ? `<a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>` : ''}
 
-      <div class="sb-hdr">PAN CARD SERVICES</div>
-      <a class="side-menu-link" onclick="activeHub='pan';hubOpen=true;view='dash';render()" style="border-left-color:#2563eb">💳 All PAN Services <span class="side-mini-badge">${panCount}</span></a>
-      ${D.services.filter(s => !s.archived && s.cat === 'pan').map(s => `<a class="side-menu-link" onclick="openServiceDetail('${s.id}')" style="font-size:12px;padding-left:16px">• ${esc(s.name)}</a>`).join('')}
+      ${!isAdmin ? `
+        <div class="sb-hdr">PAN CARD SERVICES</div>
+        <a class="side-menu-link" onclick="activeHub='pan';hubOpen=true;view='dash';render()" style="border-left-color:#2563eb">💳 All PAN Services <span class="side-mini-badge">${panCount}</span></a>
+        ${D.services.filter(s => !s.archived && s.cat === 'pan').map(s => `<a class="side-menu-link" onclick="openServiceDetail('${s.id}')" style="font-size:12px;padding-left:16px">• ${esc(s.name)}</a>`).join('')}
 
-      <div class="sb-hdr">XPRESS SERVICES</div>
-      <a class="side-menu-link" onclick="const x=D.services.find(s=>s.id==='SRV0009');if(x)openServiceDetail(x.id)" style="border-left-color:#8b5cf6">⚡ LL Exam Advance <span class="side-mini-badge p">FAST</span></a>
-      <a class="side-menu-link" onclick="activeHub='all';hubOpen=true;view='dash';render()" style="border-left-color:#f97316">✨ All Services <span class="side-mini-badge o">${allCount}</span></a>
+        <div class="sb-hdr">XPRESS SERVICES</div>
+        <a class="side-menu-link" onclick="const x=D.services.find(s=>s.id==='SRV0009');if(x)openServiceDetail(x.id)" style="border-left-color:#8b5cf6">⚡ LL Exam Advance <span class="side-mini-badge p">FAST</span></a>
+        <a class="side-menu-link" onclick="activeHub='all';hubOpen=true;view='dash';render()" style="border-left-color:#f97316">✨ All Services <span class="side-mini-badge o">${allCount}</span></a>
+      ` : ''}
 
       ${isAdmin ? `
         <div class="sb-hdr">MASTER CONTROL</div>
@@ -559,7 +546,6 @@ function dashView() {
 
   return `${dashStats()}
   <div class="jkt-row"><div class="jkt-lab">🔍 SEARCH</div><div class="jss-box" onclick="openSearchModal()"><span>Yahan service ka naam dhoondhein...</span><kbd>Ctrl K</kbd></div></div>
-
   <div class="hub-3d-grid">
     ${HUB_TILES.map(t => `
       <button class="hub-3d-tile ${t.tone} ${activeHub === t.id ? 'on' : ''}" onclick="activeHub='${t.id}';hubOpen=true;render()">
@@ -568,21 +554,16 @@ function dashView() {
       </button>
     `).join('')}
   </div>
-
   ${hubOpen ? `
   <div class="card hub-panel-card">
     <div class="hub-panel-head">
-      <div>
-        <span class="tag CODE-TAG">SELECTED HUB</span>
-        <h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3>
-      </div>
+      <div><span class="tag CODE-TAG">SELECTED HUB</span><h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3></div>
       <button class="btn s dark" onclick="hubOpen=false;render()">Hide Hub Box</button>
     </div>
     <div class="hub-sub-row">
       ${hubServices.map(s => `<button class="hub-sub-chip" onclick="openServiceDetail('${s.id}')"><span>${esc(s.name)}</span><small>Tap for rate →</small></button>`).join('') || '<span style="color:var(--mut)">Is hub me koi service nahi hai</span>'}
     </div>
   </div>` : ''}
-
   <div class="card">
     <div class="hub-panel-head" style="margin-bottom:10px">
       <h3>🌈 Sabhi Services (${allVis.length})</h3>
@@ -604,7 +585,6 @@ function dashView() {
       }).join('')}
     </div>
   </div>
-
   <div class="card"><h3 style="margin-bottom:10px">Recent Orders</h3>${ordersTable(myOrders().slice(0, 6))}</div>`;
 }
 
@@ -633,7 +613,16 @@ function dashStats() {
 }
 
 const myOrders = () => me.role === 'admin' ? D.orders : me.role === 'staff' ? ((me.services||[]).includes('ALL') ? D.orders : D.orders.filter(o => (me.services||[]).includes(o.sid))) : D.orders.filter(o => o.uid === me.id);
-function openServiceDetail(id) { selectedService = D.services.find(x => x.id === id); view = 'service_detail'; render(); }
+
+function openServiceDetail(id) {
+  selectedService = D.services.find(x => x.id === id);
+  if (me && me.role === 'admin') {
+    openSvcEditor(id);
+    return;
+  }
+  view = 'service_detail';
+  render();
+}
 
 function serviceDetailView() {
   const s = selectedService; if (!s) return '<div class="card">Service nahi mili</div>';
@@ -852,7 +841,21 @@ function portalSettingsView() { const S = D.settings || {}; return `<div class="
 function noticeSettingsView() { const S = D.settings || {}; return `<div class="card"><h3>Notice</h3><label>Ticker</label><input id="n_tic" value="${esc(S.notice||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.notice=$('#n_tic').value;syncRemote(true);toast('Saved')">Save</button></div>`; }
 function alertsSettingsView() { const S = D.settings || {}; return `<div class="card"><h3>Alerts</h3><label>Bot Token</label><input id="a_tok" value="${esc(S.tgBotToken||'')}"><label>Chat ID</label><input id="a_cid" value="${esc(S.tgChatId||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value;D.settings.tgChatId=$('#a_cid').value;syncRemote(true);toast('Saved')">Save</button></div>`; }
 function patchesView() { return `<div class="card"><h3>Patches (${(D.patches||[]).length})</h3></div>`; }
-function logsView() { return `<div class="card"><h3>Logs</h3><div class="tw"><table>${(D.logs||[]).map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.action)}</td></tr>`).join('')}</table></div></div>`; }
+
+function logsView() {
+  const rows = Array.isArray(D.logs) ? D.logs : [];
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3>🧾 Activity Logs (${rows.length})</h3>
+      <button class="btn s dark" onclick="syncRemote(false).then(render)">↻ Refresh</button>
+    </div>
+    <div class="tw"><table>
+      <tr><th>Time</th><th>User</th><th>Action</th></tr>
+      ${rows.map(l => `<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td></tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--mut);padding:16px">Abhi koi activity log record nahi hai</td></tr>'}
+    </table></div>
+  </div>`;
+}
+
 function complaintsView() { return `<div class="card"><h3>Complaints</h3></div>`; }
 function reportsView() { return `<div class="card"><h3>Reports</h3></div>`; }
 function profileView() { return `<div class="card"><h3>Profile</h3></div>`; }
