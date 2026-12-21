@@ -136,6 +136,8 @@ let D = {
     notice: 'Welcome! Razorpay Instant Wallet Add ab LIVE hai. Kisi bhi issue ke liye Support Desk use karein.',
     popupActive: true, popupTitle: '📢 Zaroori Soochna', popupMsg: 'Sabhi document services live working hain.',
     upi: 'merchant@upi', qr: '', tgBotToken: '', tgChatId: '', waLink: '',
+    waWebhookUrl: '', smsWebhookUrl: '',
+    alertCfg: { orders: true, payments: true, users: true, status: true },
     loginTag: 'INDIA - NO 1 PRINT PORTAL', loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login', loginSub: 'Apne Customer Account me Login Karein',
     loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
@@ -157,6 +159,55 @@ const toast = m => {
   clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200);
 };
 
+// Direct Admin-configured Telegram + optional WhatsApp/SMS alerts
+async function sendDirectAlert(type, message) {
+  const S = D.settings || {};
+  const cfg = S.alertCfg || { orders: true, payments: true, users: true, status: true };
+  if (type && cfg[type] === false) return;
+
+  const plain = String(message || '').replace(/<[^>]+>/g, '');
+  const tasks = [];
+
+  if (S.tgBotToken && S.tgChatId) {
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(S.tgBotToken.trim())}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: String(S.tgChatId).trim(),
+          text: String(message || '').slice(0, 4000),
+          parse_mode: 'HTML',
+          disable_web_page_preview: true
+        })
+      }).then(async r => {
+        if (!r.ok) throw new Error('Telegram HTTP ' + r.status);
+        return true;
+      })
+    );
+  }
+
+  if (S.waWebhookUrl) {
+    tasks.push(fetch(S.waWebhookUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'whatsapp', text: plain })
+    }));
+  }
+
+  if (S.smsWebhookUrl) {
+    tasks.push(fetch(S.smsWebhookUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'sms', text: plain })
+    }));
+  }
+
+  if (!tasks.length) return { ok: false, reason: 'Token / Chat ID set nahi hai' };
+  const results = await Promise.allSettled(tasks);
+  const failed = results.filter(x => x.status === 'rejected');
+  return { ok: failed.length === 0, failedCount: failed.length };
+}
+
 function ensureEnterpriseState() {
   D.apiProviders = Array.isArray(D.apiProviders) ? D.apiProviders : [
     { id: 'API1', name: 'Primary Print API', endpoint: 'https://api.example.com/v1', active: true, priority: 'Primary', balance: 4520, costPerCall: 5 },
@@ -174,6 +225,9 @@ function ensureEnterpriseState() {
   D.auditTrail = Array.isArray(D.auditTrail) ? D.auditTrail : [];
   D.notifications = Array.isArray(D.notifications) ? D.notifications : [];
   D.walletTxns = Array.isArray(D.walletTxns) ? D.walletTxns : [];
+  if (D.settings) {
+    D.settings.alertCfg = D.settings.alertCfg || { orders: true, payments: true, users: true, status: true };
+  }
 }
 
 function logActivity(action) {
@@ -483,6 +537,7 @@ async function custReg() {
   if (D.users.some(x => x.u === u || x.mobile === m)) return toast('Mobile/Username pehle se registered hai');
   const nc = { id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer', hash: await hash(p), wallet: 0, kycStatus: 'Pending', loginCount: 1, lastLogin: now(), created: now() };
   D.users.push(nc); logActivity('New customer registered: ' + nc.u); await syncRemote(true);
+  sendDirectAlert('users', `👤 <b>Naya Customer</b>\nName: ${esc(n)}\nUser: ${esc(u)} (${nc.id})\nMobile: ${esc(m)}`);
   activeTab = 'in'; toast('Account ban gaya! Login karein: ' + nc.id); render();
 }
 async function secretLogin() {
@@ -544,7 +599,7 @@ function shell(body) {
         <a class="side-menu-link ${view==='payments'?'on':''}" onclick="view='payments';render()">💰 UTR Verification (${D.pays.filter(p=>p.status==='Pending').length})</a>
         <a class="side-menu-link ${view==='portal_settings'?'on':''}" onclick="view='portal_settings';render()">💳 Portal & Payment</a>
         <a class="side-menu-link ${view==='notice_settings'?'on':''}" onclick="view='notice_settings';render()">📢 Ticker & Popup</a>
-        <a class="side-menu-link ${view==='alerts_settings'?'on':''}" onclick="view='alerts_settings';render()">🔔 Alerts</a>
+        <a class="side-menu-link ${view==='alerts_settings'?'on':''}" onclick="view='alerts_settings';render()">🔔 Alerts (Direct Bot)</a>
         <a class="side-menu-link ${view==='patches'?'on':''}" onclick="view='patches';render()">💻 Live Code (${(D.patches||[]).length})</a>
         <a class="side-menu-link ${view==='reports'?'on':''}" onclick="view='reports';render()">📊 Reports & Backup</a>
         <a class="side-menu-link ${view==='logs'?'on':''}" onclick="view='logs';render()">🧾 Activity Logs</a>
@@ -583,6 +638,60 @@ function getViewContent() {
     case 'profile': return profileView();
     default: return dashView();
   }
+}
+
+function alertsSettingsView() {
+  const S = D.settings || {};
+  const cfg = S.alertCfg || { orders: true, payments: true, users: true, status: true };
+  const connected = !!(S.tgBotToken && S.tgChatId);
+  return `
+  <div class="card" style="border-color:#2563eb">
+    <div class="hub-panel-head" style="margin-bottom:10px">
+      <h3>🔔 Direct Telegram / WhatsApp / SMS Alerts</h3>
+      <span class="tag ${connected ? 'ON' : 'OFF'}">${connected ? 'Bot Connected' : 'Not Connected'}</span>
+    </div>
+    <label>Telegram Bot Token (BotFather)</label>
+    <input id="a_tok" value="${esc(S.tgBotToken || '')}" placeholder="123456:ABC-DEF...">
+    <label>Telegram Chat ID</label>
+    <input id="a_cid" value="${esc(S.tgChatId || '')}" placeholder="-1001234567890 ya user chat id">
+    <div class="two">
+      <div><label>WhatsApp Webhook URL (Optional)</label><input id="a_wa" value="${esc(S.waWebhookUrl || '')}" placeholder="https://..."></div>
+      <div><label>SMS Webhook URL (Optional)</label><input id="a_sms" value="${esc(S.smsWebhookUrl || '')}" placeholder="https://..."></div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin:12px 0">
+      <label><input type="checkbox" id="ac_ord" ${cfg.orders ? 'checked' : ''} style="width:auto"> New Order</label>
+      <label><input type="checkbox" id="ac_pay" ${cfg.payments ? 'checked' : ''} style="width:auto"> UTR / Payment</label>
+      <label><input type="checkbox" id="ac_usr" ${cfg.users ? 'checked' : ''} style="width:auto"> New User</label>
+      <label><input type="checkbox" id="ac_st" ${cfg.status ? 'checked' : ''} style="width:auto"> Order Status</label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn g" onclick="saveDirectAlerts(false)">💾 Save Bot Settings</button>
+      <button class="btn" onclick="saveDirectAlerts(true)">✈ Save & Send Test Alert</button>
+    </div>
+  </div>`;
+}
+
+async function saveDirectAlerts(sendTest) {
+  await syncRemote(false);
+  D.settings.tgBotToken = $('#a_tok').value.trim();
+  D.settings.tgChatId = $('#a_cid').value.trim();
+  D.settings.waWebhookUrl = $('#a_wa').value.trim();
+  D.settings.smsWebhookUrl = $('#a_sms').value.trim();
+  D.settings.alertCfg = {
+    orders: !!$('#ac_ord').checked,
+    payments: !!$('#ac_pay').checked,
+    users: !!$('#ac_usr').checked,
+    status: !!$('#ac_st').checked
+  };
+  recordAudit('Alerts', 'Updated direct Telegram/webhook config');
+  await syncRemote(true);
+  if (sendTest) {
+    const res = await sendDirectAlert(null, `✅ <b>Test Alert</b>\n${esc(D.settings.title || 'Portal')} direct bot connected!`);
+    toast(res.ok ? 'Test alert sent!' : (res.reason || 'Alert failed — token/chat ID check karein'));
+  } else {
+    toast('Alerts saved');
+  }
+  render();
 }
 
 function visibleServices() {
@@ -636,21 +745,17 @@ function dashView() {
       </div>
     </div>
   ` : ''}
-
   <div class="jkt-row"><div class="jkt-lab">🔍 SEARCH</div><div class="jss-box" onclick="openSearchModal()"><span>Yahan service ka naam dhoondhein...</span><kbd>Ctrl K</kbd></div></div>
   <div class="hub-3d-grid">${HUB_TILES.map(t => `<button class="hub-3d-tile ${t.tone} ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';hubOpen=true;render()"><span class="hub-3d-ico"><img src="${t.icon}" alt="${esc(t.label)}"></span><span class="hub-3d-lbl">${esc(t.label)}</span></button>`).join('')}</div>
   ${hubOpen ? `<div class="card hub-panel-card"><div class="hub-panel-head"><div><span class="tag CODE-TAG">SELECTED HUB</span><h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3></div><button class="btn s dark" onclick="hubOpen=false;render()">Hide Hub Box</button></div><div class="hub-sub-row">${hubServices.map(s => `<button class="hub-sub-chip" onclick="openServiceDetail('${s.id}')"><span>${esc(s.name)}</span><small>Tap for rate →</small></button>`).join('') || '<span style="color:var(--mut)">Is hub me koi service nahi hai</span>'}</div></div>` : ''}
-
   <div class="card">
     <div class="hub-panel-head" style="margin-bottom:10px"><h3>🌈 Sabhi Services (${primaryList.length})</h3><small style="color:var(--mut)">Rate dekhne aur apply karne ke liye kisi bhi card par tap karein</small></div>
     <div class="gdsd-grid" style="margin-bottom:0">${primaryList.map((s, idx) => { const col = CARD_COLORS[idx % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.deliveryTime || 'Tap for rate')}</small></div></div><div class="gdsd-foot"><span style="color:${col};font-size:11.5px;font-weight:800">Tap to view rate</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
   </div>
-
   <div class="card" style="border-top:4px solid #6366f1">
     <div class="hub-panel-head" style="margin-bottom:10px"><h3>⚡ Mirror / Server 2 Row (${duplicateList.length})</h3><small style="color:var(--mut)">Same live workflow — extra servers</small></div>
     <div class="gdsd-grid" style="margin-bottom:0">${duplicateList.map((s, idx) => { const col = CARD_COLORS[(idx + 2) % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || 'Mirror Server')}</small></div></div><div class="gdsd-foot"><span class="tag">${esc(s.badge || 'LIVE')}</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
   </div>
-
   <div class="card"><h3 style="margin-bottom:10px">Recent Orders</h3>${ordersTable(myOrders().slice(0, 6))}</div>`;
 }
 
@@ -689,6 +794,7 @@ async function submitOrder(id) {
   me.wallet -= fp; const ordId = nextId('ORD', 6);
   D.orders.unshift({ id: ordId, sid: s.id, sname: s.name, uid: me.id, uname: me.u, price: fp, commission: Number(s.commission || 0), formData, status: 'Pending', assignedTo: '', t: now() });
   logActivity('New Order #' + ordId); if (!(await syncRemote(true))) { await syncRemote(false); render(); return toast('Save failed'); }
+  sendDirectAlert('orders', `⚡ <b>New Order #${ordId}</b>\n${esc(s.name)} — ₹${fp}\nBy: ${esc(me.u)}`);
   toast('Order submitted: #' + ordId); view = 'orders'; render();
 }
 
@@ -719,12 +825,16 @@ async function saveServiceFull() {
 window.saveServiceFull = saveServiceFull;
 async function deleteSvcSafe(id) { if (!confirm('Delete?')) return; D.services = D.services.filter(x=>x.id!==id); recordAudit('Services', `Deleted ${id}`); await syncRemote(true); render(); }
 function categoriesView() { return `<div class="card"><h3>Categories</h3><div class="tw"><table>${(D.categories||[]).map(c=>`<tr><td>${esc(c.icon)}</td><td>${esc(c.name)}</td></tr>`).join('')}</table></div></div>`; }
-function staffView() { return renderEnterpriseView('staff_suite'); }
 function paymentsView() { return `<div class="card"><h3>UTR Queue</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amt</th><th>UTR</th><th>Status</th><th>Action</th></tr>${D.pays.map(p=>`<tr><td>${p.id}</td><td>${esc(p.uname)}</td><td>${rupee(p.amt)}</td><td>${esc(p.utr)}</td><td>${esc(p.status)}</td><td>${p.status==='Pending'?`<button class="btn s g" onclick="verifyPay('${p.id}',1)">Approve</button> <button class="btn s r" onclick="verifyPay('${p.id}',0)">Reject</button>`:'-'}</td></tr>`).join('')}</table></div></div>`; }
-async function verifyPay(id, ok) { await syncRemote(false); const p = D.pays.find(x=>x.id===id); if (!p||p.status!=='Pending') return; if (ok) { const u = D.users.find(x=>x.id===p.uid); if (u) u.wallet += p.amt; p.status='Completed'; } else p.status='Rejected'; recordAudit('Payments', `${id} ${ok?'Approved':'Rejected'}`); await syncRemote(true); render(); }
+async function verifyPay(id, ok) {
+  await syncRemote(false); const p = D.pays.find(x=>x.id===id); if (!p||p.status!=='Pending') return;
+  if (ok) { const u = D.users.find(x=>x.id===p.uid); if (u) u.wallet += p.amt; p.status='Completed'; } else p.status='Rejected';
+  recordAudit('Payments', `${id} ${ok?'Approved':'Rejected'}`); await syncRemote(true);
+  sendDirectAlert('payments', `💰 <b>UTR ${ok ? 'Approved' : 'Rejected'}</b>\n${p.id} — ₹${p.amt} (${esc(p.uname)})`);
+  render();
+}
 function portalSettingsView() { const S = D.settings||{}; return `<div class="card"><h3>Portal Settings</h3><label>Title</label><input id="s_tit" value="${esc(S.title||'')}"><label>UPI</label><input id="s_upi" value="${esc(S.upi||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.title=$('#s_tit').value;D.settings.upi=$('#s_upi').value;recordAudit('Settings','Portal updated');syncRemote(true);toast('Saved')">Save</button></div>`; }
 function noticeSettingsView() { const S = D.settings||{}; return `<div class="card"><h3>Notice</h3><input id="n_tic" value="${esc(S.notice||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.notice=$('#n_tic').value;recordAudit('Settings','Notice updated');syncRemote(true);toast('Saved')">Save</button></div>`; }
-function alertsSettingsView() { const S = D.settings||{}; return `<div class="card"><h3>Alerts</h3><input id="a_tok" value="${esc(S.tgBotToken||'')}"><button class="btn g" style="margin-top:10px" onclick="D.settings.tgBotToken=$('#a_tok').value;recordAudit('Alerts','Token updated');syncRemote(true);toast('Saved')">Save</button></div>`; }
 function patchesView() { return `<div class="card"><h3>Patches (${(D.patches||[]).length})</h3></div>`; }
 function reportsView() { return renderEnterpriseView('control_center'); }
 function logsView() { const rows = D.logs||[]; return `<div class="card"><h3>🧾 Activity Logs (${rows.length})</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Action</th></tr>${rows.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut)">No logs</td></tr>'}</table></div></div>`; }
@@ -749,7 +859,11 @@ async function startRazorpayPayment() {
     handler: async resp => {
       const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id, amount: amt }) });
       const vj = await vr.json();
-      if (vr.ok && vj.ok) { await syncRemote(false); toast(`₹${amt} added!`); render(); } else toast(vj.error || 'Failed');
+      if (vr.ok && vj.ok) {
+        await syncRemote(false);
+        sendDirectAlert('payments', `💳 <b>Razorpay Top-Up</b>\n₹${amt} by ${esc(me.u)}`);
+        toast(`₹${amt} added!`); render();
+      } else toast(vj.error || 'Failed');
     }
   }).open();
 }
@@ -757,8 +871,11 @@ async function startRazorpayPayment() {
 async function submitUtrPay() {
   const a = +$('#p_amt').value, u = $('#p_utr').value.trim(); if (!(a > 0) || u.length < 6) return toast('Sahi details dalein');
   await syncRemote(false);
-  D.pays.unshift({ id: nextId('PAY', 4), uid: me.id, uname: me.u, amt: a, utr: u, mode: 'Manual UTR', status: 'Pending', t: now() });
-  await syncRemote(true); toast('UTR submitted!'); render();
+  const pid = nextId('PAY', 4);
+  D.pays.unshift({ id: pid, uid: me.id, uname: me.u, amt: a, utr: u, mode: 'Manual UTR', status: 'Pending', t: now() });
+  await syncRemote(true);
+  sendDirectAlert('payments', `🧾 <b>New UTR Submitted</b>\n${pid} — ₹${a}\nUser: ${esc(me.u)} | UTR: ${esc(u)}`);
+  toast('UTR submitted!'); render();
 }
 
 function renderEnterpriseView(v) {
@@ -820,7 +937,13 @@ async function entAdjustWallet(uid, dir) { const amt = Number(prompt('Amount (�
 async function entWalletForm() { const uid = $('#wm_uid').value.trim(), amt = Number($('#wm_amt').value || 0), dir = $('#wm_dir').value === 'credit' ? 1 : -1, reason = $('#wm_reason').value.trim() || 'Manual'; await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u || !(amt > 0)) return toast('Valid user & amount required'); const prev = Number(u.wallet || 0); u.wallet = Math.max(0, prev + dir * amt); D.walletTxns.unshift({ t: now(), uid, type: dir > 0 ? 'Credit' : 'Debit', amt, reason }); recordAudit('Wallet', `${reason} (${uid})`, prev, u.wallet); await syncRemote(true); render(); }
 async function entApproveKyc(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.kycStatus = 'Approved'; recordAudit('KYC', `Approved ${uid}`); await syncRemote(true); render(); }
 async function entToggleLock(uid) { await syncRemote(false); const u = D.users.find(x => x.id === uid); if (!u) return; u.locked = !u.locked; recordAudit('Security', `Lock ${uid}`); await syncRemote(true); render(); }
-async function entOrderStatus(oid, status) { await syncRemote(false); const o = D.orders.find(x => x.id === oid); if (!o) return; const prev = o.status; if (status === 'Rejected' && prev !== 'Rejected') { const u = D.users.find(x => x.id === o.uid); if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0); } o.status = status; recordAudit('Orders', `#${oid} -> ${status}`, prev, status); await syncRemote(true); render(); }
+async function entOrderStatus(oid, status) {
+  await syncRemote(false); const o = D.orders.find(x => x.id === oid); if (!o) return; const prev = o.status;
+  if (status === 'Rejected' && prev !== 'Rejected') { const u = D.users.find(x => x.id === o.uid); if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0); }
+  o.status = status; recordAudit('Orders', `#${oid} -> ${status}`, prev, status); await syncRemote(true);
+  sendDirectAlert('status', `📦 <b>Order #${oid} → ${status}</b>\n${esc(o.sname)} (${esc(o.uname)})`);
+  render();
+}
 async function entAddApi() { const name = $('#api_name').value.trim(), endpoint = $('#api_url').value.trim(); if (!name || !endpoint) return toast('Name & URL required'); D.apiProviders.push({ id: 'API' + (D.apiProviders.length + 1), name, endpoint, priority: $('#api_prio').value, balance: Number($('#api_bal').value || 0), active: true }); recordAudit('API', `Added ${name}`); await syncRemote(true); render(); }
 async function entToggleApi(i) { D.apiProviders[i].active = !D.apiProviders[i].active; recordAudit('API', `Toggle ${D.apiProviders[i].name}`); await syncRemote(true); render(); }
 async function entToggleGw(i) { D.gateways[i].enabled = !D.gateways[i].enabled; recordAudit('Gateway', `Toggle ${D.gateways[i].name}`); await syncRemote(true); render(); }
@@ -828,12 +951,12 @@ async function entBulkPrice() { const pct = Number($('#bulk_pct').value || 0); i
 async function entAddCoupon() { const code = $('#cp_code').value.trim().toUpperCase(), discount = Number($('#cp_disc').value || 0); if (!code || !(discount > 0)) return; D.coupons.push({ code, discount, active: true, uses: 0 }); recordAudit('Coupons', `Added ${code}`); await syncRemote(true); render(); }
 async function entToggleStaffAll(sid) { await syncRemote(false); const s = D.users.find(x => x.id === sid); if (!s) return; s.services = (s.services || []).includes('ALL') ? [] : ['ALL']; recordAudit('RBAC', `Staff ${sid}`); await syncRemote(true); render(); }
 async function entSaveCms() { D.cmsPages.about = $('#cms_about').value; D.cmsPages.refund = $('#cms_refund').value; recordAudit('CMS', 'Updated'); await syncRemote(true); toast('CMS Saved'); }
-async function entBroadcast() { const msg = $('#bc_msg').value.trim(); if (!msg) return; D.notifications.unshift({ t: now(), msg }); D.settings.notice = msg; recordAudit('Notify', msg); await syncRemote(true); render(); }
+async function entBroadcast() { const msg = $('#bc_msg').value.trim(); if (!msg) return; D.notifications.unshift({ t: now(), msg }); D.settings.notice = msg; recordAudit('Notify', msg); await syncRemote(true); sendDirectAlert(null, `📢 <b>Broadcast</b>\n${esc(msg)}`); render(); }
 async function entBlacklist() { const m = $('#bl_mob').value.trim(); if (!m) return; D.security.blacklistMobiles.push(m); recordAudit('Fraud', `Blocked ${m}`); await syncRemote(true); render(); }
 async function entSaveSec() { D.security.twoFA = $('#sec_2fa').checked; D.security.maintenanceMode = $('#sec_maint').checked; recordAudit('Security', 'Updated'); await syncRemote(true); toast('Saved'); }
 async function entBackup() { D.backups.unshift({ id: 'SNP-' + Date.now().toString().slice(-5), t: now(), orders: D.orders.length, users: D.users.length }); recordAudit('Backup', 'Snapshot'); await syncRemote(true); render(); }
 async function entAddPartner() { const name = $('#pt_name').value.trim(), comm = Number($('#pt_comm').value || 0); if (!name) return; D.partners.push({ name, comm }); recordAudit('Partners', name); await syncRemote(true); render(); }
 function ordersView() { return `<div class="card"><h3>Orders (${myOrders().length})</h3>${ordersTable(myOrders())}</div>`; }
-function ordersTable(list) { return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o=>`<tr><td>#${o.id}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>'; }
+function ordersTable(list) { return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o=>`<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>'; }
 
 window.addEventListener('DOMContentLoaded', init);
