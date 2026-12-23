@@ -1,589 +1,285 @@
-// FAST PRINT PORTAL v3.2 - Razorpay + Complete Admin + Live Patch Engine + Quizella API Proxy
-const http = require('http');
-const https = require('https');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let Razorpay = null;
-try {
-  Razorpay = require('razorpay');
-} catch (e) {
-  console.log('Warning: razorpay package not installed yet. Run npm install razorpay');
-}
+const DEFAULT_CATEGORIES = [
+  { id: 'exam', name: 'LL Exam & Cert', icon: '📜' },
+  { id: 'pan', name: 'PAN Card', icon: '💳' },
+  { id: 'vehicle', name: 'Vehical / RC / DL', icon: '🚗' },
+  { id: 'voter', name: 'Voter', icon: '🗳️' },
+  { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
+  { id: 'print', name: 'Print', icon: '🖨️' },
+  { id: 'photo', name: 'Photo', icon: '📸' },
+  { id: 'pdf', name: 'PDF', icon: '📄' },
+  { id: 'form', name: 'Online Form', icon: '📝' },
+  { id: 'manual', name: 'Manual', icon: '🛠️' }
+];
 
-const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || __dirname;
-const FILE = path.join(DATA_DIR, 'data.json');
-const MAX_BODY = 100 * 1024 * 1024;
-
-const RZP_KEY_ID = (process.env.RZP_KEY_ID || '').trim();
-const RZP_KEY_SECRET = (process.env.RZP_KEY_SECRET || '').trim();
-const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
-  ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
-  : null;
-
-// Quizella API Proxy Config (Set in Render Environment Variables)
-const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
-const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://api.quizella.in').trim().replace(/\/+$/, '');
-
-let state = null, rev = 0, lastBackup = 0;
-
-function loadState() {
-  try {
-    const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    state = j.data || j;
-    rev = j.rev || 1;
-    if (!state.users) state.users = [];
-    if (!state.services) state.services = [];
-    if (!state.orders) state.orders = [];
-    if (!state.pays) state.pays = [];
-    if (!state.complaints) state.complaints = [];
-    if (!state.patches) state.patches = [];
-    if (!state.seq) state.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
-    if (!state.settings) state.settings = {};
-    console.log('Database loaded: Rev', rev, '| Users:', state.users.length, '| Razorpay:', rzp ? 'LIVE' : 'OFF', '| Quizella:', QUIZZELLA_API_KEY ? 'LIVE' : 'OFF');
-  } catch (e) {
-    console.log('New database initialized...');
-    state = {
-      users: [],
-      services: [],
-      orders: [],
-      pays: [],
-      complaints: [],
-      patches: [],
-      seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
-      settings: { title: 'PDF PRINT PORTAL', notice: 'Welcome to PDF Print Portal' }
-    };
-  }
-}
-loadState();
-
-function persist() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ rev, data: state }));
-  if (fs.existsSync(FILE) && Date.now() - lastBackup > 60000) {
-    try { fs.copyFileSync(FILE, FILE + '.bak'); lastBackup = Date.now(); } catch (e) {}
-  }
-  fs.renameSync(tmp, FILE);
-}
-
-// ================= v3.1 ADDITIONS (safe merge, file storage, legacy migration) =================
-const FILES_DIR = path.join(DATA_DIR, 'files');
-const EXTERNALIZE_MIN = 20000;
-const MIME_EXT = {
-  'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png',
-  'image/webp': 'webp', 'image/gif': 'gif', 'application/zip': 'zip', 'text/plain': 'txt',
-  'application/msword': 'doc',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx'
-};
-const EXT_MIME = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
-  zip: 'application/zip', txt: 'text/plain; charset=utf-8', doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  bin: 'application/octet-stream'
-};
-
-function externalizeValue(v) {
-  if (typeof v !== 'string' || v.length < EXTERNALIZE_MIN || v.slice(0, 5) !== 'data:') return v;
-  try {
-    const m = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/.exec(v);
-    if (!m) return v;
-    const isB64 = /;base64/i.test(m[2]);
-    const buf = isB64 ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]), 'utf8');
-    const ext = MIME_EXT[(m[1] || '').toLowerCase()] || 'bin';
-    const name = crypto.createHash('sha256').update(buf).digest('hex') + '.' + ext;
-    fs.mkdirSync(FILES_DIR, { recursive: true });
-    const fp = path.join(FILES_DIR, name);
-    if (!fs.existsSync(fp)) {
-      const tmp = fp + '.tmp';
-      fs.writeFileSync(tmp, buf);
-      fs.renameSync(tmp, fp);
-    }
-    return '/files/' + name;
-  } catch (e) {
-    return v;
-  }
-}
-
-function externalizeState(st) {
-  let changed = false;
-  (st.orders || []).forEach(o => {
-    if (!o) return;
-    const f = externalizeValue(o.file);
-    if (f !== o.file) { o.file = f; changed = true; }
-    if (o.formData && typeof o.formData === 'object') {
-      Object.keys(o.formData).forEach(k => {
-        const nv = externalizeValue(o.formData[k]);
-        if (nv !== o.formData[k]) { o.formData[k] = nv; changed = true; }
-      });
-    }
-  });
-  return changed;
-}
-
-function migrateLegacyPatches(st) {
-  if (!st.migrations) st.migrations = {};
-  if (st.migrations.legacyPatches) return false;
-  st.migrations.legacyPatches = true;
-  if (!st.patches) st.patches = [];
-  if (!st.seq) st.seq = {};
-  const S = st.settings || {};
-  const specs = [
-    ['customHtml', 'html', 'Legacy Staff Desk HTML'],
-    ['customCss', 'css', 'Legacy Staff Desk CSS'],
-    ['customJs', 'js', 'Legacy Staff Desk JS']
-  ];
-  specs.forEach(([key, type, name]) => {
-    const code = typeof S[key] === 'string' ? S[key] : '';
-    if (!code.trim()) return;
-    const n = st.seq.PTC || 1;
-    st.seq.PTC = n + 1;
-    st.patches.push({
-      id: 'PTC' + String(n).padStart(3, '0'), name, type, placement: 'top', code,
-      enabled: true, legacyKey: key, t: new Date().toLocaleString('en-IN')
-    });
-  });
-  return true;
-}
-
-function ensureAdvanceService(st) {
-  if (!st.services) st.services = [];
-  if (!st.migrations) st.migrations = {};
-  if (st.migrations.addedSrv0009) return false;
-  st.migrations.addedSrv0009 = true;
-  if (st.services.some(s => s && s.id === 'SRV0009')) return true;
-  st.services.push({
+const SEED_SERVICES = [
+  {
     id: 'SRV0009',
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
-    price: 100,
-    discount: 0,
-    commission: 0,
+    price: 100, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
-    cat: 'exam',
-    placement: 'main',
-    serverLabel: 'PREMIUM DARK AUTO SERVER',
-    badge: 'VIP',
-    cardStyle: 'banner',
-    badgeColor: '#ea580c',
-    badgeBlink: true,
-    showInMarquee: true,
-    sortOrder: -100,
-    deliveryTime: '10 Min',
-    isApi: false,
-    provider: 'manual',
-    desc: 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
-    on: true,
-    visCust: true,
-    visStaff: true,
-    archived: false,
+    cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
+    premiumDark: true, isApi: false, provider: 'manual',
+    desc: 'Sabse premium service — Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
+    on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
-      { label: 'Password', type: 'text', placeholder: 'JAISE AB12CD', req: true },
+      { label: 'Password', type: 'password', placeholder: 'JAISE AB12CD', req: true },
       { label: 'Date Of Birth', type: 'text', placeholder: 'DD-MM-YYYY', req: true },
       { label: 'State', type: 'dropdown', opts: '-- State chuniye --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true },
       { label: 'Applicant ki Passport Size Photo', type: 'file', req: true },
       { label: 'Message', type: 'text', placeholder: 'Admin ko dikhega', req: false }
     ],
-    instructions: [
-      '9, 10 ya 11 digit ka Application Number sahi dalein.',
-      'SMS me aaya 6 character ka Password dalein.',
-      '01011990 type karein — apne aap 01-01-1990 ho jayega.',
-      'Saaf passport size photo (JPG / PNG / GIF / PDF, 1 MB tak) upload karein.',
-      'Reject hone par poora paisa turant wallet me wapas aa jayega.'
-    ]
-  });
-  return true;
-}
-
-const snaps = new Map();
-const hh = o => crypto.createHash('md5').update(JSON.stringify(o)).digest('hex');
-function takeSnap(st) {
-  const s = { users: {}, wallets: {}, services: {}, orders: {}, pays: {}, complaints: {}, patches: {},
-    settings: JSON.stringify(st.settings || {}), categories: JSON.stringify(st.categories || []) };
-  (st.users || []).forEach(u => { s.users[u.id] = JSON.stringify(u); s.wallets[u.id] = Number(u.wallet || 0); });
-  ['services', 'complaints', 'patches'].forEach(c => (st[c] || []).forEach(x => { s[c][x.id] = { h: hh(x) }; }));
-  ['orders', 'pays'].forEach(c => (st[c] || []).forEach(x => { s[c][x.id] = { h: hh(x), st: x.status }; }));
-  return s;
-}
-function recordSnap() {
-  if (!state || snaps.has(rev)) return;
-  try {
-    snaps.set(rev, takeSnap(state));
-    while (snaps.size > 40) snaps.delete(snaps.keys().next().value);
-  } catch (e) {}
-}
-const ID_FMT = { services: ['SRV', 4], orders: ['ORD', 6], pays: ['PAY', 4], complaints: ['TKT', 3], patches: ['PTC', 3] };
-const round2 = n => Math.round(Number(n || 0) * 100) / 100;
-
-function mergeStale(inc, base) {
-  const KNOWN = ['users', 'services', 'orders', 'pays', 'complaints', 'patches', 'settings', 'categories', 'logs', 'seq', 'rev'];
-  const out = Object.assign({}, inc);
-  Object.keys(state).forEach(k => { if (KNOWN.indexOf(k) === -1) out[k] = state[k]; });
-
-  const seq = Object.assign({}, state.seq || {});
-  Object.keys(inc.seq || {}).forEach(k => { seq[k] = Math.max(Number(seq[k] || 1), Number(inc.seq[k] || 1)); });
-  const takeId = (prefix, pad) => { const n = Number(seq[prefix] || 1); seq[prefix] = n + 1; return prefix + String(n).padStart(pad, '0'); };
-  const undo = {};
-
-  function mergeRecords(col, prepend, onConflict) {
-    const baseC = base[col] || {};
-    const srvList = state[col] || [];
-    const srvMap = new Map(srvList.map(x => [x.id, x]));
-    const incIds = new Set();
-    const mine = [];
-    (inc[col] || []).forEach(it => {
-      const b = baseC[it.id], s = srvMap.get(it.id);
-      if (!b) {
-        if (s) {
-          if (hh(s) === hh(it)) { incIds.add(it.id); mine.push(s); return; }
-          const f = ID_FMT[col];
-          mine.push(Object.assign({}, it, { id: takeId(f[0], f[1]) }));
-          return;
-        }
-        incIds.add(it.id); mine.push(it); return;
-      }
-      incIds.add(it.id);
-      if (!s) return;
-      const wChanged = hh(it) !== b.h, sChanged = hh(s) !== b.h;
-      if (!wChanged) mine.push(s);
-      else if (!sChanged) mine.push(it);
-      else mine.push(onConflict ? onConflict(it, s, b) : it);
-    });
-    const added = srvList.filter(s => !incIds.has(s.id) && !baseC[s.id]);
-    return prepend ? added.concat(mine) : mine.concat(added);
+    instructions: ['9, 10 ya 11 digit ka Application Number sahi dalein.', 'SMS me aaya 6 character ka Password dalein.', 'Reject hone par poora paisa turant wallet me wapas aa jayega.']
+  },
+  // ==== QUIZELLA API SERVICES (isApi: true, Dark Premier Section) ====
+  {
+    id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 10, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/info',
+    desc: 'Instant name, DOB aur PAN status verify', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PAN Number', type: 'text', placeholder: 'ABCDE1234F', req: true }],
+    instructions: ['5 letters + 4 digits + 1 letter sahi darj karein.', 'API fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0011', name: 'PAN Apply Correction', price: 150, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'EKYC / Form 49A', badge: 'HOT', sortOrder: 11, deliveryTime: 'Fast',
+    isApi: false, provider: 'manual',
+    desc: 'Naya PAN ya Correction apply karein (EKYC / Form 49A)', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Full Name', type: 'text', placeholder: 'Enter Full Name', req: true },
+      { label: 'Gender', type: 'dropdown', opts: 'Male,Female,Other', req: true },
+      { label: 'Mobile Number', type: 'text', placeholder: 'Enter Mobile Number', req: true },
+      { label: 'Email ID', type: 'text', placeholder: 'abc@gmail.com', req: true },
+      { label: 'Application Mode', type: 'dropdown', opts: 'EKYC,Physical', req: true },
+      { label: 'Application Type', type: 'dropdown', opts: 'PAN - Indian Citizen (Form 49A),PAN Correction / Reprint', req: true }
+    ],
+    instructions: ['Poora naam, mobile aur email sahi dalein.', 'Reject hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0012', name: 'PAN Find', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 12, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/find',
+    desc: 'Reference / ID daalein, linked PAN turant milega', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'ID / Reference Number', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
+    instructions: ['Charge sirf PAN milne par kattega.', 'Fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0013', name: 'PAN Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 13, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/details',
+    desc: 'PAN number daalein - naam, pita ka naam, DOB, gender turant', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'PAN Number', type: 'text', placeholder: 'ABCDE1234F', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
+    ],
+    instructions: ['Record na mile to auto-refund.', 'Customer ki sahmati zaroori hai.']
+  },
+  {
+    id: 'SRV0014', name: 'PAN Card Print', price: 10, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 14, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/print',
+    desc: 'PAN number daalein aur apna PAN Card turant print karein', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PAN Number', type: 'text', placeholder: 'Enter PAN Number', req: true }],
+    instructions: ['PAN Number sahi darj karein.', 'Instant PDF / Print download ke liye uplabdh hoga.']
+  },
+  {
+    id: 'SRV0015', name: 'Farmer Card PDF', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Agri API', badge: 'API LIVE', sortOrder: 15, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/v1/farmer/card-pdf',
+    desc: 'Farmer Card PDF download. Fail hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Applicant / ID Number', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
+      { label: 'Select State', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
+    ],
+    instructions: ['Sahi ID / Reference number aur State chunein.', 'Fail hone par paisa wallet me auto-refund hoga.']
   }
+];
 
-  out.orders = mergeRecords('orders', true, (w, s, b) => {
-    if (s.status === b.st) return w;
-    if (w.status === 'Rejected' && b.st === 'Pending') undo[w.uid] = (undo[w.uid] || 0) + Number(w.price || 0);
-    return s;
-  });
-  out.pays = mergeRecords('pays', true, (w, s, b) => {
-    if (s.status === b.st) return w;
-    if (w.status === 'Completed' && b.st === 'Pending') undo[w.uid] = (undo[w.uid] || 0) + Number(w.amt || 0);
-    return s;
-  });
-  out.complaints = mergeRecords('complaints', true);
-  out.patches = mergeRecords('patches', true);
-  out.services = mergeRecords('services', false);
+const HUB_TILES = [
+  { id: 'exam', label: 'LL Exam VIP', tone: 'hub-exm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
+  { id: 'pan', label: 'PAN Card', tone: 'hub-pan', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png' },
+  { id: 'farmer', label: 'Farmer', tone: 'hub-frm', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png' },
+  { id: 'vehicle', label: 'Vehical', tone: 'hub-veh', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png' },
+  { id: 'voter', label: 'Voter', tone: 'hub-vot', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png' },
+  { id: 'print', label: 'Print', tone: 'hub-prt', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png' },
+  { id: 'pdf', label: 'PDF', tone: 'hub-pdf', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png' },
+  { id: 'all', label: 'All Services', tone: 'hub-all', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png' }
+];
 
-  const srvU = new Map((state.users || []).map(u => [u.id, u]));
-  const incU = new Set();
-  const users = [];
-  (inc.users || []).forEach(iu => {
-    const su = srvU.get(iu.id), bj = base.users[iu.id];
-    if (bj === undefined) {
-      if (su) {
-        if (hh(su) === hh(iu)) { incU.add(iu.id); users.push(su); return; }
-        users.push(Object.assign({}, iu, { id: iu.role === 'staff' ? takeId('STF', 4) : takeId('CUS', 4) }));
-        return;
-      }
-      incU.add(iu.id); users.push(iu); return;
-    }
-    incU.add(iu.id);
-    if (!su) return;
-    const bu = JSON.parse(bj), m = Object.assign({}, su);
-    Object.keys(iu).forEach(k => {
-      if (k === 'wallet') return;
-      if (JSON.stringify(iu[k]) !== JSON.stringify(bu[k])) m[k] = iu[k];
-    });
-    m.wallet = round2(Number(su.wallet || 0) + (Number(iu.wallet || 0) - Number(bu.wallet || 0)) - (undo[iu.id] || 0));
-    users.push(m);
-  });
-  (state.users || []).forEach(su => { if (!incU.has(su.id) && base.users[su.id] === undefined) users.push(su); });
-  out.users = users;
+const CARD_COLORS = ['#2563eb', '#16a34a', '#f97316', '#8b5cf6', '#06b6d4', '#ec4899'];
 
-  const pick = (key, baseJson, dflt) => {
-    const iJ = JSON.stringify(inc[key] || dflt), sJ = JSON.stringify(state[key] || dflt);
-    if (iJ === baseJson) return state[key];
-    if (sJ === baseJson) return inc[key];
-    return state[key];
-  };
-  out.settings = pick('settings', base.settings, {});
-  const cats = pick('categories', base.categories, []);
-  if (cats === undefined) delete out.categories; else out.categories = cats;
+const ADMIN_TABS = [
+  { id: 'control_center', label: '🎛️ Control Center' },
+  { id: 'users_track', label: '👥 Users & KYC' },
+  { id: 'wallet_suite', label: '🏦 Wallet & Refunds' },
+  { id: 'orders_suite', label: '📦 Orders Pro' },
+  { id: 'api_suite', label: '🔌 API & Failover' },
+  { id: 'gateway_suite', label: '💳 Gateways & Limits' },
+  { id: 'pricing_suite', label: '💹 Pricing & Coupons' },
+  { id: 'staff_suite', label: '🪪 Staff & Roles' },
+  { id: 'cms_notify_suite', label: '📝 CMS & Broadcast' },
+  { id: 'finance_fraud_suite', label: '🛡️ Finance & Fraud' },
+  { id: 'security_sys_suite', label: '🔐 Security & System' },
+  { id: 'partner_auto_suite', label: '🤖 Partners & Auto' }
+];
 
-  const seen = new Set(), logs = [];
-  (inc.logs || []).concat(state.logs || []).forEach(l => {
-    const k = l && (l.t + '|' + l.by + '|' + l.action);
-    if (!seen.has(k)) { seen.add(k); logs.push(l); }
-  });
-  out.logs = logs.slice(0, 150);
-  out.seq = seq;
-  return out;
-}
-
-const notifyHits = [];
-function notifyAllowed() {
-  const t = Date.now();
-  while (notifyHits.length && t - notifyHits[0] > 60000) notifyHits.shift();
-  if (notifyHits.length >= 40) return false;
-  notifyHits.push(t);
-  return true;
-}
-
-function startupMigrations() {
-  try {
-    let changed = false;
-    if (!state.logs) { state.logs = []; changed = true; }
-    if (!state.seq) { state.seq = {}; changed = true; }
-    ['CUS', 'STF', 'SRV', 'ORD', 'PAY', 'TKT', 'PTC'].forEach(k => { if (!state.seq[k]) { state.seq[k] = 1; changed = true; } });
-    if (migrateLegacyPatches(state)) changed = true;
-    if (ensureAdvanceService(state)) changed = true;
-    const hadBlobs = (state.orders || []).some(o => o && ((typeof o.file === 'string' && o.file.slice(0, 5) === 'data:') ||
-      Object.values(o.formData || {}).some(v => typeof v === 'string' && v.slice(0, 5) === 'data:')));
-    if (hadBlobs && fs.existsSync(FILE) && !fs.existsSync(FILE + '.premigrate')) {
-      fs.copyFileSync(FILE, FILE + '.premigrate');
-    }
-    if (externalizeState(state)) changed = true;
-    if (changed) { rev++; persist(); console.log('Startup migration saved. Rev:', rev); }
-  } catch (e) {
-    console.log('Startup migration skipped:', e.message);
+let D = {
+  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [],
+  categories: DEFAULT_CATEGORIES.slice(),
+  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
+  settings: {
+    title: 'PDF PRINT PORTAL',
+    sub: 'India ka sabse tez Print Portal — Fast, safe aur sasti document delivery.',
+    logoUrl: '', contact: '', bannerText: '',
+    notice: 'Welcome! Razorpay Instant Wallet Add ab LIVE hai. Kisi bhi issue ke liye Support Desk use karein.',
+    popupActive: true, popupTitle: '📢 Zaroori Soochna', popupMsg: 'Sabhi document services live working hain.',
+    upi: 'merchant@upi', qr: '', tgBotToken: '', tgChatId: '', waLink: '',
+    waWebhookUrl: '', smsWebhookUrl: '',
+    alertCfg: { orders: true, payments: true, users: true, status: true },
+    loginTag: 'INDIA - NO 1 PRINT PORTAL', loginWelcome: 'Welcome back to',
+    loginHeading: '👤 Member Login', loginSub: 'Apne Customer Account me Login Karein',
+    loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
   }
-}
-startupMigrations();
-recordSnap();
-// ================= END v3.1 ADDITIONS =================
-
-function dispatchTelegramAlert(text) {
-  if (!state || !state.settings) return;
-  const token = (state.settings.tgBotToken || '').trim();
-  const chatId = (state.settings.tgChatId || '').trim();
-  if (!token || !chatId) return;
-
-  const payload = JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' });
-  const req = https.request({
-    hostname: 'api.telegram.org',
-    path: '/bot' + token + '/sendMessage',
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
-  });
-  req.on('error', () => {});
-  req.write(payload);
-  req.end();
-}
-
-function forwardQuizella(endpoint, payload, cb) {
-  if (!QUIZZELLA_API_KEY) {
-    return cb({ ok: false, status: 500, error: 'QUIZZELLA_API_KEY Render Environment me set nahi hai' });
-  }
-  const cleanEp = String(endpoint || '').startsWith('/') ? String(endpoint) : '/' + String(endpoint || '');
-  let targetUrl;
-  try {
-    targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp);
-  } catch (e) {
-    return cb({ ok: false, status: 400, error: 'Invalid Quizella endpoint URL' });
-  }
-
-  const bodyStr = JSON.stringify(payload || {});
-  const isHttps = targetUrl.protocol === 'https:';
-  const lib = isHttps ? https : http;
-
-  const req = lib.request({
-    hostname: targetUrl.hostname,
-    port: targetUrl.port || (isHttps ? 443 : 80),
-    path: targetUrl.pathname + targetUrl.search,
-    method: 'POST',
-    timeout: 30000,
-    headers: {
-      'Content-Type': 'application/json',
-      'Content-Length': Buffer.byteLength(bodyStr),
-      'Authorization': 'Bearer ' + QUIZZELLA_API_KEY,
-      'x-api-key': QUIZZELLA_API_KEY
-    }
-  }, apiRes => {
-    const chunks = [];
-    apiRes.on('data', c => chunks.push(c));
-    apiRes.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8');
-      let parsed = null;
-      try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
-      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 && !(parsed && (parsed.status === false || parsed.error));
-      cb({ ok, status: apiRes.statusCode || 500, data: parsed, error: ok ? null : (parsed && (parsed.message || parsed.error) || 'API request failed') });
-    });
-  });
-
-  req.on('timeout', () => { req.destroy(); cb({ ok: false, status: 504, error: 'Quizella API timeout' }); });
-  req.on('error', err => cb({ ok: false, status: 502, error: err.message || 'Quizella connection error' }));
-  req.write(bodyStr);
-  req.end();
-}
-
-const send = (res, code, obj) => {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(obj));
 };
 
-function readBody(req, res, cb) {
-  let size = 0;
-  const chunks = [];
-  req.on('data', c => {
-    size += c.length;
-    if (size > MAX_BODY) {
-      send(res, 413, { error: 'Payload too large' });
-      req.destroy();
-      return;
-    }
-    chunks.push(c);
-  });
-  req.on('end', () => {
-    try {
-      cb(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-    } catch (e) {
-      send(res, 400, { error: 'Invalid JSON' });
-    }
-  });
+let me = null, view = 'dash', activeTab = 'in', searchKw = '', userFilterKw = '', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
+let secretModal = false, secretRole = 'admin', selectedService = null;
+let editingSvcId = null, svcFormFields = [], svcFormIconData = '', showArchivedSvc = false;
+let cap = {};
+const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
+newCap();
+
+const now = () => new Date().toLocaleString('en-IN');
+const rupee = n => '₹' + Number(n || 0).toFixed(2);
+const toast = m => {
+  const t = $('#toast'); if (!t) return;
+  t.textContent = m; t.style.display = 'block';
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200);
+};
+
+async function sendDirectAlert(type, message) {
+  const S = D.settings || {};
+  const cfg = S.alertCfg || { orders: true, payments: true, users: true, status: true };
+  if (type && cfg[type] === false) return;
+  const plain = String(message || '').replace(/<[^>]+>/g, '');
+  const tasks = [];
+  if (S.tgBotToken && S.tgChatId) {
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(S.tgBotToken.trim())}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: String(S.tgChatId).trim(),
+          text: String(message || '').slice(0, 4000),
+          parse_mode: 'HTML',
+          disable_web_page_preview: true
+        })
+      }).then(async r => { if (!r.ok) throw new Error('Telegram HTTP ' + r.status); return true; })
+    );
+  }
+  if (S.waWebhookUrl) {
+    tasks.push(fetch(S.waWebhookUrl.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: 'whatsapp', text: plain }) }));
+  }
+  if (S.smsWebhookUrl) {
+    tasks.push(fetch(S.smsWebhookUrl.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: 'sms', text: plain }) }));
+  }
+  if (!tasks.length) return { ok: false, reason: 'Token / Chat ID set nahi hai' };
+  const results = await Promise.allSettled(tasks);
+  const failed = results.filter(x => x.status === 'rejected');
+  return { ok: failed.length === 0, failedCount: failed.length };
 }
 
-http.createServer((req, res) => {
-  const url = req.url.split('?')[0];
+function ensureEnterpriseState() {
+  D.apiProviders = Array.isArray(D.apiProviders) ? D.apiProviders : [
+    { id: 'API1', name: 'Quizella API', endpoint: 'https://api.quizella.in', active: true, priority: 'Primary', balance: 0, costPerCall: 0 }
+  ];
+  D.gateways = Array.isArray(D.gateways) ? D.gateways : [
+    { id: 'GW_RZP', name: 'Razorpay', enabled: true, chargePct: 2, minDeposit: 10, maxDeposit: 50000, autoVerify: true },
+    { id: 'GW_UPI', name: 'Manual QR / UTR', enabled: true, chargePct: 0, minDeposit: 1, maxDeposit: 100000, autoVerify: false }
+  ];
+  D.coupons = Array.isArray(D.coupons) ? D.coupons : [{ code: 'FAST10', discount: 10, active: true, uses: 0 }];
+  D.cmsPages = D.cmsPages || { about: 'Fast Print Portal citizen & cyber cafe service desk.', refund: 'Rejected orders auto-refund to customer wallet.' };
+  D.security = D.security || { twoFA: true, maintenanceMode: false, autoRefundReject: true, blacklistMobiles: [] };
+  D.partners = Array.isArray(D.partners) ? D.partners : [];
+  D.backups = Array.isArray(D.backups) ? D.backups : [];
+  D.auditTrail = Array.isArray(D.auditTrail) ? D.auditTrail : [];
+  D.notifications = Array.isArray(D.notifications) ? D.notifications : [];
+  D.walletTxns = Array.isArray(D.walletTxns) ? D.walletTxns : [];
+  if (D.settings) D.settings.alertCfg = D.settings.alertCfg || { orders: true, payments: true, users: true, status: true };
+}
 
-  if (url === '/api/rev' && req.method === 'GET') return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY });
-  if (url === '/api/state' && req.method === 'GET') { recordSnap(); return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY, data: state }); }
+function logActivity(action) {
+  if (!D.logs) D.logs = [];
+  D.logs.unshift({ t: now(), by: me ? `${me.name} (${me.role})` : 'System', action });
+  if (D.logs.length > 150) D.logs.length = 150;
+}
 
-  if (url === '/api/notify-admin' && req.method === 'POST') {
-    return readBody(req, res, j => {
-      if (!notifyAllowed()) return send(res, 429, { error: 'Too many alerts, thodi der baad try karein' });
-      if (j.text) dispatchTelegramAlert(String(j.text).slice(0, 1000));
-      send(res, 200, { status: 'dispatched' });
-    });
+function recordAudit(moduleName, action, oldVal = '', newVal = '') {
+  ensureEnterpriseState();
+  const actor = me ? `${me.name} (${me.id})` : 'Admin';
+  D.auditTrail.unshift({ t: now(), by: actor, module: moduleName, action, oldVal: String(oldVal ?? '').slice(0, 120), newVal: String(newVal ?? '').slice(0, 120) });
+  if (D.auditTrail.length > 300) D.auditTrail.length = 300;
+  logActivity(`[${moduleName}] ${action}`);
+}
+
+function exportCsv(filename, headers, rows) {
+  const escCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = [headers.map(escCell).join(','), ...rows.map(r => r.map(escCell).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = filename;
+  a.click();
+  toast(`Exported ${filename}`);
+}
+
+function applyTheme() { document.documentElement.classList.toggle('dark', localStorage.getItem('pp_theme') === 'dark'); }
+function toggleTheme() { localStorage.setItem('pp_theme', localStorage.getItem('pp_theme') === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }
+applyTheme();
+
+async function hash(p) {
+  const t = 'pp:' + p;
+  if (window.crypto && crypto.subtle) {
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
+      .map(b => b.toString(16).padStart(2, '0')).join('');
   }
+  return t;
+}
 
-  // Quizella API Proxy (Keeps API Key strictly on server)
-  if (url === '/api/quizella-proxy' && req.method === 'POST') {
-    return readBody(req, res, j => {
-      const { endpoint, payload } = j || {};
-      if (!endpoint) return send(res, 400, { ok: false, error: 'Missing endpoint' });
-      forwardQuizella(endpoint, payload, result => {
-        send(res, result.ok ? 200 : (result.status || 500), result);
-      });
-    });
-  }
+// Merge & Replace Matching Services (Zero Duplicates)
+function ensureSeedServices() {
+  if (!Array.isArray(D.services)) D.services = [];
+  // Remove old auto-generated duplicate mirror variants
+  D.services = D.services.filter(s => s && !s._dupVariant && !String(s.id || '').startsWith('DUP_'));
 
-  // Razorpay: Create Order
-  if (url === '/api/create-order' && req.method === 'POST') {
-    if (!rzp) return send(res, 500, { error: 'Razorpay Keys Render Environment me set nahi hain' });
-    return readBody(req, res, async j => {
-      const amt = Math.round(Number(j.amount || 0));
-      if (!amt || amt < 1 || amt > 50000) return send(res, 400, { error: 'Sahi amount (₹1 - ₹50000) dalein' });
-      try {
-        const order = await rzp.orders.create({
-          amount: amt * 100,
-          currency: 'INR',
-          receipt: 'rcpt_' + Date.now()
-        });
-        send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
-      } catch (err) {
-        send(res, 500, { error: err.message || 'Order creation failed' });
-      }
-    });
-  }
-
-  // Razorpay: Verify Payment & Instant Wallet Add
-  if (url === '/api/verify-payment' && req.method === 'POST') {
-    if (!rzp) return send(res, 500, { error: 'Razorpay configured nahi hai' });
-    return readBody(req, res, j => {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, uid, amount } = j;
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        return send(res, 400, { error: 'Incomplete payment details' });
-      }
-      const expected = crypto
-        .createHmac('sha256', RZP_KEY_SECRET)
-        .update(razorpay_order_id + '|' + razorpay_payment_id)
-        .digest('hex');
-
-      if (expected !== razorpay_signature) {
-        return send(res, 400, { error: 'Invalid payment signature' });
-      }
-
-      const amt = Number(amount || 0);
-      const user = (state.users || []).find(u => u.id === uid);
-      if (!user) return send(res, 404, { error: 'User not found' });
-
-      if ((state.pays || []).some(p => p.utr === razorpay_payment_id)) {
-        return send(res, 200, { ok: true, wallet: user.wallet, duplicate: true });
-      }
-
-      user.wallet = Number(user.wallet || 0) + amt;
-      const paySeq = (state.seq && state.seq.PAY) ? state.seq.PAY++ : Date.now();
-      const payId = 'PAY' + String(paySeq).padStart(4, '0');
-      state.pays.unshift({
-        id: payId,
-        uid: user.id,
-        uname: user.u,
-        amt,
-        utr: razorpay_payment_id,
-        mode: 'Razorpay Auto',
-        status: 'Completed',
-        t: new Date().toLocaleString('en-IN')
-      });
-      rev++;
-      persist();
-
-      dispatchTelegramAlert(
-        `⚡ <b>Razorpay Auto Payment!</b>\n<b>User:</b> ${user.name} (${user.u})\n<b>Amount:</b> ₹${amt}\n<b>Payment ID:</b> ${razorpay_payment_id}`
-      );
-
-      send(res, 200, { ok: true, wallet: user.wallet, payId });
-    });
-  }
-
-  // Save State
-  if (url === '/api/state' && req.method === 'PUT') {
-    return readBody(req, res, body => {
-      const d = body && body.data;
-      if (!d || !Array.isArray(d.users) || !d.users.length) return send(res, 400, { error: 'invalid data' });
-      const prevState = state, prevRev = rev;
-      try { externalizeState(d); } catch (e) {}
-      const baseRev = Number(body.baseRev || 0);
-      let merged = false;
-      if (baseRev && baseRev !== rev) {
-        const base = snaps.get(baseRev);
-        if (!base) return send(res, 409, { error: 'stale', rev });
-        try { state = mergeStale(d, base); merged = true; }
-        catch (e) { state = prevState; return send(res, 409, { error: 'merge failed', rev }); }
-      } else {
-        state = d;
-        Object.keys(prevState || {}).forEach(k => { if (state[k] === undefined) state[k] = prevState[k]; });
-      }
-      if (!state.patches) state.patches = [];
-      if (!state.complaints) state.complaints = [];
-      rev++;
-      try { persist(); } catch (e) { state = prevState; rev = prevRev; return send(res, 500, { error: 'disk write failed' }); }
-      recordSnap();
-      send(res, 200, merged ? { rev, merged: true, data: state } : { rev });
-    });
-  }
-
-  const serveFile = (filePath, contentType) => {
-    if (fs.existsSync(filePath)) {
-      res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
-      return res.end(fs.readFileSync(filePath));
+  const norm = str => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  SEED_SERVICES.forEach(seed => {
+    const byId = D.services.findIndex(s => s && s.id === seed.id);
+    const byName = D.services.findIndex(s => s && norm(s.name) === norm(seed.name));
+    if (byId > -1) {
+      D.services[byId] = { ...D.services[byId], ...seed, isApi: !!seed.isApi, provider: seed.provider || D.services[byId].provider || 'manual' };
+    } else if (byName > -1) {
+      D.services[byName] = { ...D.services[byName], ...seed, isApi: !!seed.isApi, provider: seed.provider || D.services[byName].provider || 'manual' };
+    } else {
+      D.services.push(JSON.parse(JSON.stringify(seed)));
     }
-    res.writeHead(404); res.end('Not found');
-  };
+  });
+  const ll = D.services.find(s => s && s.id === 'SRV0009');
+  if (ll) { ll.sortOrder = -100; ll.premiumDark = true; ll.badge = 'VIP'; }
+}
 
-  if (url.indexOf('/files/') === 0 && req.method === 'GET') {
-    const name = url.slice(7);
-    if (!/^[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(name)) { res.writeHead(404); return res.end('Not found'); }
-    const fp = path.join(FILES_DIR, name);
-    if (!fs.existsSync(fp)) { res.writeHead(404); return res.end('Not found'); }
-    const ext = name.split('.').pop();
-    const h = {
-      'Content-Type': EXT_MIME[ext] || EXT_MIME.bin,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, max-age=31536000, immutable'
-    };
-    if (!EXT_MIME[ext] || ext === 'bin') h['Content-Disposition'] = 'attachment';
-    res.writeHead(200, h);
-    return fs.createReadStream(fp).pipe(res);
-  }
-
-  if (url === '/' || url === '/index.html') return serveFile(path.join(__dirname, 'index.html'), 'text/html; charset=utf-8');
-  if (url === '/style.css') return serveFile(path.join(__dirname, 'style.css'), 'text/css; charset=utf-8');
-  if (url === '/script.js') return serveFile(path.join(__dirname, 'script.js'), 'application/javascript; charset=utf-8');
-
-  res.writeHead(404); res.end('Not found');
-}).listen(PORT, () => console.log('Fast Print Portal v3.2 Running: http://localhost:' + PORT));
+function adoptState(data, r) {
+  D = data; D.rev = r;
+  if (!Array.isArray(D.users)) D.users = [];
+  if (!Array.isArray(D.services)) D.services = [];
+  if (!Array.isArray(D.orders)) D.orders = [];
+  if (!Array.isArray(D.pays)) D.pays = [];
+  if (!D.patches)
