@@ -47,7 +47,7 @@ const SEED_SERVICES = [
     cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 10, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/info',
     desc: 'Instant name, DOB aur PAN status verify', on: true, visCust: true, visStaff: true, archived: false,
-    fields: [{ label: 'PAN Number', type: 'text', placeholder: 'ABCDE1234F', req: true }],
+    fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true }],
     instructions: ['5 letters + 4 digits + 1 letter sahi darj karein.', 'API fail hone par paisa wallet me auto-refund hoga.']
   },
   {
@@ -72,7 +72,7 @@ const SEED_SERVICES = [
     cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 12, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/find',
     desc: 'Reference / ID daalein, linked PAN turant milega', on: true, visCust: true, visStaff: true, archived: false,
-    fields: [{ label: 'ID / Reference Number', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
+    fields: [{ label: 'ID / Reference Number', param: 'id', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
     instructions: ['Charge sirf PAN milne par kattega.', 'Fail hone par paisa wallet me auto-refund hoga.']
   },
   {
@@ -82,8 +82,8 @@ const SEED_SERVICES = [
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/details',
     desc: 'PAN number daalein - naam, pita ka naam, DOB, gender turant', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'PAN Number', type: 'text', placeholder: 'ABCDE1234F', req: true },
-      { label: 'Customer Consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
+      { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
+      { label: 'Customer Consent', param: 'consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
     ],
     instructions: ['Record na mile to auto-refund.', 'Customer ki sahmati zaroori hai.']
   },
@@ -93,7 +93,7 @@ const SEED_SERVICES = [
     cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 14, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/print',
     desc: 'PAN number daalein aur apna PAN Card turant print karein', on: true, visCust: true, visStaff: true, archived: false,
-    fields: [{ label: 'PAN Number', type: 'text', placeholder: 'Enter PAN Number', req: true }],
+    fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'Enter PAN Number', req: true }],
     instructions: ['PAN Number sahi darj karein.', 'Instant PDF / Print download ke liye uplabdh hoga.']
   },
   {
@@ -103,10 +103,119 @@ const SEED_SERVICES = [
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/farmer/card-pdf',
     desc: 'Farmer Card PDF download. Fail hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'Applicant / ID Number', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
-      { label: 'Select State', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
+      { label: 'Applicant / ID Number', param: 'id', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
+      { label: 'Select State', param: 'state', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
     ],
     instructions: ['Sahi ID / Reference number aur State chunein.', 'Fail hone par paisa wallet me auto-refund hoga.']
+  },
+  // ==== QUIZELLA LIVE API SERVICES (Added from exact docs) ====
+  {
+    id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 21, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/EshramNumberUpdate.php',
+    desc: 'Step 1: send=1 se OTP bhejein. Step 2: go=1 aur OTP daal kar mobile update karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Step', param: 'send', type: 'dropdown', opts: '1,0', req: false },
+      { label: 'Verify Step (go=1 for OTP verify)', param: 'go', type: 'dropdown', opts: ',1', req: false },
+      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true },
+      { label: 'New Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true },
+      { label: 'OTP (only when go=1)', param: 'otp', type: 'text', placeholder: 'OTP received on mobile', req: false }
+    ],
+    instructions: ['Step 1 me sirf send=1 chunein (OTP bhejne ke liye).', 'Step 2 me go=1 aur OTP daal kar submit karein.']
+  },
+  {
+    id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToUanFind.php',
+    desc: '12-digit ID number aur DOB se UAN / e-Shram number turant nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD / DD-MM-YYYY)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }
+    ],
+    instructions: ['Sahi 12-digit ID aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0023', name: 'UAN to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 23, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramPdf.php',
+    desc: '12-digit UAN number aur DOB se photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramPdf.php',
+    desc: '12-digit ID number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi ID number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0025', name: 'ID to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramDetails.php',
+    desc: 'ID aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi ID number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 26, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramDetails.php',
+    desc: '12-digit UAN number aur DOB se poori e-Shram profile aur photo nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0027', name: 'Ayushman Card Info (PM-JAY)', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AayushmanInfo.php',
+    desc: 'Ration, ID, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Type', param: 'id_type', type: 'dropdown', opts: 'ration,aadhaar,abha,pmjay', req: true },
+      { label: 'ID / Ration / ABHA / PMJAY Value', param: 'value', type: 'text', placeholder: 'Enter selected ID value', req: true },
+      { label: 'State Code or Name (e.g. 10 or bihar)', param: 'state', type: 'text', placeholder: '10', req: true }
+    ],
+    instructions: ['ID type ke hisaab se value aur state code (jaise Bihar = 10) dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0028', name: 'e-Shram Card PDF (By UAN)', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/eshram_card_pdf.php',
+    desc: 'Sirf 12-digit UAN number se e-Shram Card PDF turant generate karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan_no', type: 'text', placeholder: '123456789012', req: true }
+    ],
+    instructions: ['12-digit UAN number sahi darj karein.', 'API fail hone par auto-refund hoga.']
   }
 ];
 
@@ -206,7 +315,7 @@ async function sendDirectAlert(type, message) {
 
 function ensureEnterpriseState() {
   D.apiProviders = Array.isArray(D.apiProviders) ? D.apiProviders : [
-    { id: 'API1', name: 'Quizella API', endpoint: 'https://api.quizella.in', active: true, priority: 'Primary', balance: 0, costPerCall: 0 }
+    { id: 'API1', name: 'Quizella API', endpoint: 'https://quizella.org', active: true, priority: 'Primary', balance: 0, costPerCall: 0 }
   ];
   D.gateways = Array.isArray(D.gateways) ? D.gateways : [
     { id: 'GW_RZP', name: 'Razorpay', enabled: true, chargePct: 2, minDeposit: 10, maxDeposit: 50000, autoVerify: true },
@@ -278,7 +387,6 @@ function ensureSeedServices() {
     }
   });
 
-  // Deduplicate by normalized name
   const seen = new Set();
   D.services = D.services.filter(s => {
     const key = norm(s.name);
@@ -791,10 +899,15 @@ async function submitOrder(id) {
   await syncRemote(false); const s = D.services.find(x => x.id === id); if (!s || s.on === false || s.archived) return toast('Unavailable');
   const fp = finalPrice(s); if (me.wallet < fp) return toast('Balance kam hai');
   const formData = {};
+  const apiPayload = {};
   for (let i = 0; i < (s.fields || []).length; i++) {
     const f = s.fields[i], el = $('#sf_' + i);
     if (f.req && (f.type === 'file' ? !el.files[0] : !el.value.trim())) return toast(f.label + ' zaroori hai');
-    formData[f.label] = f.type === 'file' && el.files[0] ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(el.files[0]); }) : (el.value || '').trim();
+    const val = f.type === 'file' && el.files[0]
+      ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(el.files[0]); })
+      : (el.value || '').trim();
+    formData[f.label] = val;
+    apiPayload[f.param || f.label] = val;
   }
 
   me.wallet -= fp; const ordId = nextId('ORD', 6);
@@ -805,7 +918,7 @@ async function submitOrder(id) {
       const apiRes = await fetch('/api/quizella-proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: s.apiEndpoint, payload: formData })
+        body: JSON.stringify({ endpoint: s.apiEndpoint, payload: apiPayload })
       });
       const aj = await apiRes.json();
       if (apiRes.ok && aj.ok) {
@@ -843,12 +956,12 @@ function openSvcEditor(id = null) {
 }
 function manageServicesView() {
   const list = D.services.filter(s => showArchivedSvc ? !!s.archived : !s.archived);
-  return `<div class="card"><h3>${editingSvcId?'✏️ Edit Service':'➕ Nayi Service'}</h3><div class="two"><div><label>Name *</label><input id="sf_name"></div><div><label>Price (₹)</label><input id="sf_price" type="number" value="0"></div><div><label>Category</label><select id="sf_cat">${(D.categories||[]).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div><div><label>Icon URL</label><input id="sf_iurl"></div></div><div class="two" style="margin-top:6px"><div><label><input type="checkbox" id="sf_isapi" style="width:auto"> API Service (Auto Quizella Proxy)</label></div><div><label>API Endpoint (if API)</label><input id="sf_ep" placeholder="/v1/pan/info"></div></div><label>Description</label><input id="sf_desc"><label>Instructions</label><textarea id="sf_inst" rows="2"></textarea><div id="svc_f_list" style="margin-top:8px"></div><button class="btn s" style="margin-top:6px" onclick="svcFormFields.push({label:'',type:'text',opts:'',placeholder:'',req:true});renderSvcFormFields()">+ Field</button><button class="btn g" style="margin-left:8px" onclick="saveServiceFull()">💾 Save Service</button></div>
+  return `<div class="card"><h3>${editingSvcId?'✏️ Edit Service':'➕ Nayi Service'}</h3><div class="two"><div><label>Name *</label><input id="sf_name"></div><div><label>Price (₹)</label><input id="sf_price" type="number" value="0"></div><div><label>Category</label><select id="sf_cat">${(D.categories||[]).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div><div><label>Icon URL</label><input id="sf_iurl"></div></div><div class="two" style="margin-top:6px"><div><label><input type="checkbox" id="sf_isapi" style="width:auto"> API Service (Auto Quizella Proxy)</label></div><div><label>API Endpoint (if API)</label><input id="sf_ep" placeholder="/api/v1/..."></div></div><label>Description</label><input id="sf_desc"><label>Instructions</label><textarea id="sf_inst" rows="2"></textarea><div id="svc_f_list" style="margin-top:8px"></div><button class="btn s" style="margin-top:6px" onclick="svcFormFields.push({label:'',param:'',type:'text',opts:'',placeholder:'',req:true});renderSvcFormFields()">+ Field</button><button class="btn g" style="margin-left:8px" onclick="saveServiceFull()">💾 Save Service</button></div>
   <div class="card"><h3>Services (${list.length})</h3><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Type</th><th>Price</th><th>Action</th></tr>${list.map(s=>`<tr><td>${s.id}</td><td>${esc(s.name)}</td><td><span class="tag ${s.isApi?'ON':''}">${s.isApi?'API':'Manual'}</span></td><td>${rupee(finalPrice(s))}</td><td><button class="btn s" onclick="openSvcEditor('${s.id}')">Edit</button> <button class="btn s r" onclick="deleteSvcSafe('${s.id}')">Delete</button></td></tr>`).join('')}</table></div></div>`;
 }
 function renderSvcFormFields() {
   window.svcFormFields = svcFormFields; const box = $('#svc_f_list'); if (!box) return;
-  box.innerHTML = svcFormFields.map((f,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><input placeholder="Label" value="${esc(f.label)}" oninput="svcFormFields[${i}].label=this.value"><select onchange="svcFormFields[${i}].type=this.value">${['text','number','password','date','dropdown','file','textarea'].map(t=>`<option value="${t}" ${f.type===t?'selected':''}>${t}</option>`).join('')}</select><input placeholder="Options" value="${esc(f.opts||'')}" oninput="svcFormFields[${i}].opts=this.value"><button class="btn s r" onclick="svcFormFields.splice(${i},1);renderSvcFormFields()">✕</button></div>`).join('');
+  box.innerHTML = svcFormFields.map((f,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><input placeholder="Label" value="${esc(f.label)}" oninput="svcFormFields[${i}].label=this.value"><input placeholder="Query param" value="${esc(f.param||'')}" oninput="svcFormFields[${i}].param=this.value"><select onchange="svcFormFields[${i}].type=this.value">${['text','number','password','date','dropdown','file','textarea'].map(t=>`<option value="${t}" ${f.type===t?'selected':''}>${t}</option>`).join('')}</select><input placeholder="Options" value="${esc(f.opts||'')}" oninput="svcFormFields[${i}].opts=this.value"><button class="btn s r" onclick="svcFormFields.splice(${i},1);renderSvcFormFields()">✕</button></div>`).join('');
 }
 window.renderSvcFormFields = renderSvcFormFields; window.svcFormFields = svcFormFields;
 async function saveServiceFull() {
