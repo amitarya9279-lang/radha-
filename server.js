@@ -1,4 +1,4 @@
-// FAST PRINT PORTAL v3.0 - Razorpay + Complete Admin + Live Patch Engine
+// FAST PRINT PORTAL v3.2 - Razorpay + Complete Admin + Live Patch Engine + Quizella API Proxy
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -23,6 +23,10 @@ const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
   ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
   : null;
 
+// Quizella API Proxy Config (Set in Render Environment Variables)
+const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
+const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://api.quizella.in').trim().replace(/\/+$/, '');
+
 let state = null, rev = 0, lastBackup = 0;
 
 function loadState() {
@@ -38,7 +42,7 @@ function loadState() {
     if (!state.patches) state.patches = [];
     if (!state.seq) state.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
     if (!state.settings) state.settings = {};
-    console.log('Database loaded: Rev', rev, '| Users:', state.users.length, '| Razorpay:', rzp ? 'LIVE' : 'OFF');
+    console.log('Database loaded: Rev', rev, '| Users:', state.users.length, '| Razorpay:', rzp ? 'LIVE' : 'OFF', '| Quizella:', QUIZZELLA_API_KEY ? 'LIVE' : 'OFF');
   } catch (e) {
     console.log('New database initialized...');
     state = {
@@ -102,6 +106,7 @@ function externalizeValue(v) {
     return v;
   }
 }
+
 function externalizeState(st) {
   let changed = false;
   (st.orders || []).forEach(o => {
@@ -143,7 +148,6 @@ function migrateLegacyPatches(st) {
   return true;
 }
 
-// Auto-add LL EXAM ADVANCE (SRV0009, ₹60) sirf ek baar (admin edit overwrite nahi hoga)
 function ensureAdvanceService(st) {
   if (!st.services) st.services = [];
   if (!st.migrations) st.migrations = {};
@@ -153,20 +157,22 @@ function ensureAdvanceService(st) {
   st.services.push({
     id: 'SRV0009',
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
-    price: 60,
+    price: 100,
     discount: 0,
     commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
     cat: 'exam',
     placement: 'main',
-    serverLabel: 'SUPER FAST SERVER — AUTO',
-    badge: 'FAST',
+    serverLabel: 'PREMIUM DARK AUTO SERVER',
+    badge: 'VIP',
     cardStyle: 'banner',
     badgeColor: '#ea580c',
     badgeBlink: true,
     showInMarquee: true,
-    sortOrder: 1,
+    sortOrder: -100,
     deliveryTime: '10 Min',
+    isApi: false,
+    provider: 'manual',
     desc: 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
     on: true,
     visCust: true,
@@ -359,6 +365,52 @@ function dispatchTelegramAlert(text) {
   req.end();
 }
 
+function forwardQuizella(endpoint, payload, cb) {
+  if (!QUIZZELLA_API_KEY) {
+    return cb({ ok: false, status: 500, error: 'QUIZZELLA_API_KEY Render Environment me set nahi hai' });
+  }
+  const cleanEp = String(endpoint || '').startsWith('/') ? String(endpoint) : '/' + String(endpoint || '');
+  let targetUrl;
+  try {
+    targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp);
+  } catch (e) {
+    return cb({ ok: false, status: 400, error: 'Invalid Quizella endpoint URL' });
+  }
+
+  const bodyStr = JSON.stringify(payload || {});
+  const isHttps = targetUrl.protocol === 'https:';
+  const lib = isHttps ? https : http;
+
+  const req = lib.request({
+    hostname: targetUrl.hostname,
+    port: targetUrl.port || (isHttps ? 443 : 80),
+    path: targetUrl.pathname + targetUrl.search,
+    method: 'POST',
+    timeout: 30000,
+    headers: {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(bodyStr),
+      'Authorization': 'Bearer ' + QUIZZELLA_API_KEY,
+      'x-api-key': QUIZZELLA_API_KEY
+    }
+  }, apiRes => {
+    const chunks = [];
+    apiRes.on('data', c => chunks.push(c));
+    apiRes.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
+      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 && !(parsed && (parsed.status === false || parsed.error));
+      cb({ ok, status: apiRes.statusCode || 500, data: parsed, error: ok ? null : (parsed && (parsed.message || parsed.error) || 'API request failed') });
+    });
+  });
+
+  req.on('timeout', () => { req.destroy(); cb({ ok: false, status: 504, error: 'Quizella API timeout' }); });
+  req.on('error', err => cb({ ok: false, status: 502, error: err.message || 'Quizella connection error' }));
+  req.write(bodyStr);
+  req.end();
+}
+
 const send = (res, code, obj) => {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
@@ -388,14 +440,25 @@ function readBody(req, res, cb) {
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
 
-  if (url === '/api/rev' && req.method === 'GET') return send(res, 200, { rev, rzpReady: !!rzp });
-  if (url === '/api/state' && req.method === 'GET') { recordSnap(); return send(res, 200, { rev, rzpReady: !!rzp, data: state }); }
+  if (url === '/api/rev' && req.method === 'GET') return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY });
+  if (url === '/api/state' && req.method === 'GET') { recordSnap(); return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY, data: state }); }
 
   if (url === '/api/notify-admin' && req.method === 'POST') {
     return readBody(req, res, j => {
       if (!notifyAllowed()) return send(res, 429, { error: 'Too many alerts, thodi der baad try karein' });
       if (j.text) dispatchTelegramAlert(String(j.text).slice(0, 1000));
       send(res, 200, { status: 'dispatched' });
+    });
+  }
+
+  // Quizella API Proxy (Keeps API Key strictly on server)
+  if (url === '/api/quizella-proxy' && req.method === 'POST') {
+    return readBody(req, res, j => {
+      const { endpoint, payload } = j || {};
+      if (!endpoint) return send(res, 400, { ok: false, error: 'Missing endpoint' });
+      forwardQuizella(endpoint, payload, result => {
+        send(res, result.ok ? 200 : (result.status || 500), result);
+      });
     });
   }
 
@@ -523,4 +586,4 @@ http.createServer((req, res) => {
   if (url === '/script.js') return serveFile(path.join(__dirname, 'script.js'), 'application/javascript; charset=utf-8');
 
   res.writeHead(404); res.end('Not found');
-}).listen(PORT, () => console.log('Fast Print Portal v3 Running: http://localhost:' + PORT));
+}).listen(PORT, () => console.log('Fast Print Portal v3.2 Running: http://localhost:' + PORT));
