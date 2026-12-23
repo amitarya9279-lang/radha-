@@ -20,7 +20,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0009',
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
-    price: 100, discount: 0, commission: 0,
+    price: 50, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
     cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
     premiumDark: true, isApi: false, provider: 'manual',
