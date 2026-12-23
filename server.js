@@ -46,10 +46,18 @@ function persist() {
 }
 
 function forwardQuizella(endpoint, payload, cb) {
-  if (!QUIZZELLA_API_KEY) {
-    return cb({ ok: false, status: 500, error: 'QUIZZELLA_API_KEY Render Environment me set nahi hai' });
+  const effectiveKey = QUIZZELLA_API_KEY || (state && state.settings && String(state.settings.quizellaApiKey || '').trim()) || '';
+  if (!effectiveKey) {
+    return cb({ ok: false, status: 500, error: 'Quizella API Key set nahi hai (Env ya Admin Settings me dalein)' });
   }
-  const cleanEp = String(endpoint || '').startsWith('/') ? String(endpoint) : '/' + String(endpoint || '');
+  let rawEp = String(endpoint || '').trim();
+  if (/^https?:\/\//i.test(rawEp)) {
+    try { rawEp = new URL(rawEp).pathname; } catch (e) {}
+  }
+  const cleanEp = rawEp.startsWith('/') ? rawEp : '/' + rawEp;
+  if (!cleanEp || cleanEp === '/') {
+    return cb({ ok: false, status: 400, error: 'Invalid endpoint' });
+  }
   let targetUrl;
   try { targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp); }
   catch (e) { return cb({ ok: false, status: 400, error: 'Invalid endpoint' }); }
@@ -62,7 +70,7 @@ function forwardQuizella(endpoint, payload, cb) {
       targetUrl.searchParams.set(k, s);
     });
   }
-  targetUrl.searchParams.set('api_key', QUIZZELLA_API_KEY);
+  targetUrl.searchParams.set('api_key', effectiveKey);
 
   const lib = targetUrl.protocol === 'https:' ? https : http;
   const req = lib.request({
@@ -71,7 +79,7 @@ function forwardQuizella(endpoint, payload, cb) {
     path: targetUrl.pathname + targetUrl.search,
     method: 'GET',
     timeout: 25000,
-    headers: { 'X-API-Key': QUIZZELLA_API_KEY }
+    headers: { 'X-API-Key': effectiveKey }
   }, apiRes => {
     const chunks = [];
     apiRes.on('data', c => chunks.push(c));
@@ -115,10 +123,12 @@ function readBody(req, res, cb) {
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/api/rev' && req.method === 'GET') {
-    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY });
+    const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady });
   }
   if (url === '/api/state' && req.method === 'GET') {
-    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY, data: state });
+    const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady, data: state });
   }
   if (url === '/api/quizella-proxy' && req.method === 'POST') {
     return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
