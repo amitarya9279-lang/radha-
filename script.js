@@ -40,7 +40,6 @@ const SEED_SERVICES = [
       'Reject hone par poora paisa turant wallet me wapas aa jayega.'
     ]
   },
-  // ==== QUIZELLA API SERVICES (isApi: true, 3D Icon Box Section) ====
   {
     id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
@@ -108,7 +107,6 @@ const SEED_SERVICES = [
     ],
     instructions: ['Sahi ID / Reference number aur State chunein.', 'Fail hone par paisa wallet me auto-refund hoga.']
   },
-  // ==== QUIZELLA LIVE API SERVICES (Added from exact docs) ====
   {
     id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
