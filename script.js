@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 const DEFAULT_CATEGORIES = [
   { id: 'exam', name: 'LL Exam & Cert', icon: '📜' },
   { id: 'pan', name: 'PAN Card', icon: '💳' },
-  { id: 'vehicle', name: 'Vehical / RC / DL', icon: '🚗' },
+  { id: 'vehicle', name: 'Vehicle / RC / DL', icon: '🚗' },
   { id: 'voter', name: 'Voter', icon: '🗳️' },
   { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
   { id: 'print', name: 'Print', icon: '🖨️' },
@@ -43,7 +43,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
-    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 10, deliveryTime: 'Instant',
+    cat: 'pan', placement: 'main', serverLabel: 'Get Instant API', badge: 'API LIVE', sortOrder: 10, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/info',
     desc: 'Instant name, DOB aur PAN status verify', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true }],
@@ -68,7 +68,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0012', name: 'PAN Find', price: 30, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
-    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 12, deliveryTime: 'Instant',
+    cat: 'pan', placement: 'main', serverLabel: 'Find PAN Details', badge: 'API LIVE', sortOrder: 12, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/find',
     desc: 'Reference / ID daalein, linked PAN turant milega', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'ID / Reference Number', param: 'id', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
@@ -77,7 +77,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0013', name: 'PAN Details', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
-    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 13, deliveryTime: 'Instant',
+    cat: 'pan', placement: 'main', serverLabel: 'Get PAN Details', badge: 'API LIVE', sortOrder: 13, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/details',
     desc: 'PAN number daalein - naam, pita ka naam, DOB, gender turant', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
@@ -89,7 +89,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0014', name: 'PAN Card Print', price: 10, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
-    cat: 'pan', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 14, deliveryTime: 'Instant',
+    cat: 'pan', placement: 'main', serverLabel: 'Print PAN Card', badge: 'API LIVE', sortOrder: 14, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/pan/print',
     desc: 'PAN number daalein aur apna PAN Card turant print karein', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'Enter PAN Number', req: true }],
@@ -98,7 +98,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0015', name: 'Farmer Card PDF', price: 30, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
-    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Agri API', badge: 'API LIVE', sortOrder: 15, deliveryTime: 'Instant',
+    cat: 'farmer', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 15, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/v1/farmer/card-pdf',
     desc: 'Farmer Card PDF download. Fail hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
@@ -110,14 +110,14 @@ const SEED_SERVICES = [
   {
     id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
-    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 21, deliveryTime: 'Instant',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get eShram No.', badge: 'API LIVE', sortOrder: 21, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/EshramNumberUpdate.php',
     desc: 'Step 1: send=1 se OTP bhejein. Step 2: go=1 aur OTP daal kar mobile update karein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Step', param: 'send', type: 'dropdown', opts: '1,0', req: false },
       { label: 'Verify Step (go=1 for OTP verify)', param: 'go', type: 'dropdown', opts: ',1', req: false },
-      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '12-digit Aadhaar', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true },
       { label: 'New Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true },
       { label: 'OTP (only when go=1)', param: 'otp', type: 'text', placeholder: 'OTP received on mobile', req: false }
@@ -125,22 +125,22 @@ const SEED_SERVICES = [
     instructions: ['Step 1 me sirf send=1 chunein (OTP bhejne ke liye).', 'Step 2 me go=1 aur OTP daal kar submit karein.']
   },
   {
-    id: 'SRV0022', name: 'Aadhaar to UAN Find', price: 20, discount: 0, commission: 0,
+    id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png',
-    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
+    cat: 'farmer', placement: 'main', serverLabel: 'Find UAN No.', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToUanFind.php',
     desc: 'Aadhaar number aur DOB se 12-digit UAN / e-Shram number turant nikalein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '12-digit Aadhaar', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (YYYY-MM-DD / DD-MM-YYYY)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }
     ],
     instructions: ['Sahi 12-digit Aadhaar aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0023', name: 'UAN to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    id: 'SRV0023', name: 'UAN to e-Shram', price: 25, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
-    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 23, deliveryTime: 'Instant',
+    cat: 'pdf', placement: 'main', serverLabel: 'Convert UAN', badge: 'API LIVE', sortOrder: 23, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramPdf.php',
     desc: '12-digit UAN number aur DOB se photo wala e-Shram Card PDF download karein.',
     on: true, visCust: true, visStaff: true, archived: false,
@@ -151,14 +151,14 @@ const SEED_SERVICES = [
     instructions: ['12-digit UAN number aur DOB sahi dalein.', 'API fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0024', name: 'Aadhaar to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
-    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
+    cat: 'pdf', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramPdf.php',
     desc: 'Aadhaar number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '12-digit Aadhaar', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
     ],
     instructions: ['Sahi Aadhaar number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
@@ -166,12 +166,12 @@ const SEED_SERVICES = [
   {
     id: 'SRV0025', name: 'Aadhaar to e-Shram Details', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
-    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramDetails.php',
     desc: 'Aadhaar aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '12-digit Aadhaar', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
     ],
     instructions: ['Sahi Aadhaar number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
@@ -179,7 +179,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
-    cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 26, deliveryTime: 'Instant',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 26, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramDetails.php',
     desc: '12-digit UAN number aur DOB se poori e-Shram profile aur photo nikalein.',
     on: true, visCust: true, visStaff: true, archived: false,
@@ -190,9 +190,9 @@ const SEED_SERVICES = [
     instructions: ['12-digit UAN number aur DOB sahi dalein.', 'Fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0027', name: 'Ayushman Card Info (PM-JAY)', price: 20, discount: 0, commission: 0,
+    id: 'SRV0027', name: 'Ayushman Card Info', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png',
-    cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
+    cat: 'pdf', placement: 'main', serverLabel: 'PM-JAY', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AayushmanInfo.php',
     desc: 'Ration, Aadhaar, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
     on: true, visCust: true, visStaff: true, archived: false,
@@ -204,9 +204,9 @@ const SEED_SERVICES = [
     instructions: ['ID type ke hisaab se value aur state code (jaise Bihar = 10) dalein.', 'Fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0028', name: 'e-Shram Card PDF (By UAN)', price: 20, discount: 0, commission: 0,
+    id: 'SRV0028', name: 'e-Shram Card PDF', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png',
-    cat: 'print', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Instant',
+    cat: 'print', placement: 'main', serverLabel: 'UAN', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/eshram_card_pdf.php',
     desc: 'Sirf 12-digit UAN number se e-Shram Card PDF turant generate karein.',
     on: true, visCust: true, visStaff: true, archived: false,
@@ -221,35 +221,36 @@ const HUB_TILES = [
   { id: 'exam', label: 'LL Exam VIP', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
   { id: 'pan', label: 'PAN Card', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png' },
   { id: 'farmer', label: 'Farmer', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png' },
-  { id: 'vehicle', label: 'Vehical', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png' },
-  { id: 'voter', label: 'Voter', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png' },
+  { id: 'vehicle', label: 'Vehicle', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png' },
   { id: 'print', label: 'Print', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png' },
   { id: 'pdf', label: 'PDF', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png' },
   { id: 'all', label: 'All Services', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png' }
 ];
 
-const CARD_COLORS = ['#2563eb', '#16a34a', '#f97316', '#8b5cf6', '#06b6d4', '#ec4899'];
+const CARD_COLORS = ['#2563eb', '#16a34a', '#f97316', '#7c3aed', '#0891b2', '#db2777'];
 
 let D = {
   users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [],
   categories: DEFAULT_CATEGORIES.slice(),
   seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
   settings: {
-    title: 'PDF PRINT PORTAL',
-    sub: 'India ka sabse tez Print Portal — Fast, safe aur sasti document delivery.',
-    notice: 'Welcome! Razorpay Instant Wallet Add ab LIVE hai.',
+    title: 'Print Portal',
+    sub: 'All Services • One Platform',
+    notice: 'Welcome! Razorpay Instant Wallet Add ab LIVE hai. Sabhi Instant API aur Manual services working hain.',
     upi: 'merchant@upi',
-    loginTag: 'INDIA - NO 1 PRINT PORTAL', loginWelcome: 'Welcome back to',
-    loginHeading: '👤 Member Login', loginSub: 'Apne Customer Account me Login Karein',
+    loginTag: 'INDIA - NO 1 PRINT PORTAL',
+    loginWelcome: 'Welcome back to',
+    loginHeading: '👤 Member Login',
+    loginSub: 'Apne Customer Account me Login Karein',
     loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
   }
 };
 
-let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', rzpReady = false, quizellaReady = false;
-let secretModal = false, selectedService = null, cap = {};
+let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
+let secretModal = false, selectedService = null;
+let cap = {};
 const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
 newCap();
-
 const now = () => new Date().toLocaleString('en-IN');
 const rupee = n => '₹' + Number(n || 0).toFixed(2);
 const toast = m => { const t = $('#toast'); if (!t) return; t.textContent = m; t.style.display = 'block'; clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200); };
@@ -295,10 +296,8 @@ async function syncRemote(push = false) {
     if (push) {
       const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baseRev: D.rev || 0, data: D }) });
       const j = await res.json();
-      if (res.status === 409) { await syncRemote(false); return false; }
       if (!res.ok) return false;
-      if (j.merged && j.data) adoptState(j.data, j.rev);
-      else if (j.rev) D.rev = j.rev;
+      if (j.rev) D.rev = j.rev;
       return true;
     }
     const res = await fetch('/api/state', { cache: 'no-store' });
@@ -314,6 +313,34 @@ async function init() {
   const sid = sessionStorage.getItem('pp_me');
   if (sid) me = D.users.find(u => u.id === sid) || null;
   render();
+}
+
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (me) openSearchModal(); }
+  if (e.key === 'Escape') { const sm = $('#searchModal'); if (sm) sm.innerHTML = ''; }
+});
+
+function openSearchModal() {
+  const list = D.services.filter(s => s.on !== false && !s.archived);
+  $('#searchModal').innerHTML = `
+  <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
+    <div class="modal-box">
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="sm_q" placeholder="Yahan service ka naam dhoondhein..." oninput="filterSearchModal(this.value)">
+        <button class="btn s dark" onclick="$('#searchModal').innerHTML=''">✕</button>
+      </div>
+      <div id="sm_list" style="max-height:55vh;overflow-y:auto">
+        ${list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+  setTimeout(() => { const el = $('#sm_q'); if (el) el.focus(); }, 30);
+}
+function filterSearchModal(q) {
+  const k = (q || '').toLowerCase().trim();
+  const list = D.services.filter(s => s.on !== false && !s.archived && s.name.toLowerCase().includes(k));
+  const box = $('#sm_list');
+  if (box) box.innerHTML = list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('') || '<p style="padding:12px;color:var(--mut);text-align:center">Koi service nahi mili</p>';
 }
 
 function render() {
@@ -404,56 +431,175 @@ async function secretLogin() {
 function logout() { me = null; sessionStorage.removeItem('pp_me'); newCap(); render(); }
 
 function shell(body) {
-  const isCust = me.role === 'customer', S = D.settings || {};
-  const apiCount = D.services.filter(s => !s.archived && s.isApi).length;
+  const S = D.settings || {};
+  const isCust = me.role === 'customer';
+  const panList = D.services.filter(s => !s.archived && s.cat === 'pan');
   return `
   <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
-  <div class="portal-top-strip">
-    <nav class="jkhm">
-      <button class="jkhm-b" style="--c1:#0f172a;--c2:#312e81" onclick="openServiceDetail('SRV0009')">⚡ LL Exam VIP</button>
-      <button class="jkhm-b" style="--c1:#2563eb;--c2:#1d4ed8" onclick="activeHub='pan';view='dash';render()">PAN Card</button>
-      <button class="jkhm-b" style="--c1:#16a34a;--c2:#15803d" onclick="activeHub='farmer';view='dash';render()">Farmer</button>
-    </nav>
-    <div class="head-right">
-      ${isCust ? `<span class="wal-pill" onclick="view='wallet';render()">💳 ${rupee(me.wallet)}</span>` : ''}
-      <button class="btn s dark" onclick="toggleTheme()">🌓 Theme</button>
-      <div class="user-head-tag">👤 ${esc(me.name)}</div>
+  <header class="pp-topbar">
+    <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
+      <div class="pp-brand-ico">🖨️</div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
-  </div>
+    <div class="pp-top-actions">
+      <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
+      <button class="pp-top-btn" onclick="toggleTheme()">🌓 Theme</button>
+      <button class="pp-top-btn" onclick="toast('Support Desk: Portal Notice check karein')">🎧 Support</button>
+      <div class="pp-user-pill">👤 ${esc(me.name)} (${esc(me.id)})</div>
+    </div>
+  </header>
+
   <div class="main-layout">
     <aside class="left-bar">
       <button class="sb-dash" onclick="view='dash';activeHub='all';render()">⊞ Dashboard</button>
-      <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard <span class="side-mini-badge g">${D.services.length}</span></a>
+      ${isCust ? `
+        <div class="sb-wal-card" onclick="view='wallet';render()">
+          <div><small>Balance</small><b>${rupee(me.wallet)}</b></div>
+          <span class="sb-wal-add">+ Add</span>
+        </div>
+      ` : ''}
+      <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a>
       <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
-      ${isCust ? `<a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet</a>` : ''}
-      <a class="side-menu-link" onclick="activeHub='all';view='dash';render()">⚡ API Services <span class="side-mini-badge">${apiCount}</span></a>
-      <a class="side-menu-link" onclick="logout()" style="color:#f87171;margin-top:10px">🚪 Logout</a>
+      ${isCust ? `<a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>` : ''}
+
+      <div class="sb-hdr">API INSTANT SERVICES</div>
+      <a class="side-menu-link" onclick="activeHub='farmer';view='dash';render()">⚡ e-Shram & UAN <span>›</span></a>
+
+      <div class="sb-hdr">PAN CARD SERVICES</div>
+      <a class="side-menu-link pan-hl" onclick="activeHub='pan';view='dash';render()">💳 PAN Services <span>›</span></a>
+      ${panList.map(s => `<div class="side-sub-link" onclick="openServiceDetail('${s.id}')">→ ${esc(s.name)}</div>`).join('')}
+
+      <a class="side-menu-link" onclick="view='orders';render()" style="margin-top:6px">💬 Complaints</a>
+      <a class="side-menu-link" onclick="view='wallet';render()">🔑 Profile / Password</a>
+      <a class="side-menu-link" onclick="logout()" style="color:#dc2626">🚪 Logout</a>
+
+      <div class="sb-promo-box">
+        <b>Digital India<br>Digital Seva</b>
+        <small>Har Service Ab<br>Aapke Paas</small>
+      </div>
     </aside>
     <main class="content-area">${body}</main>
-  </div>`;
+  </div>
+
+  <footer class="pp-footer">
+    <span>🛡️ Secure Payment</span>
+    <span>🎧 24×7 Support</span>
+    <span>⚡ Fast Service</span>
+    <span>🇮🇳 Digital India</span>
+  </footer>`;
 }
 
 function getViewContent() {
   if (view === 'service_detail') return serviceDetailView();
-  if (view === 'orders') return `<div class="card"><h3>Orders</h3>${ordersTable(D.orders.filter(o => me.role === 'admin' || o.uid === me.id))}</div>`;
+  if (view === 'orders') return `<div class="sec-panel"><div class="sec-hdr orders"><span>🕒 All Orders</span></div><div style="padding:12px">${ordersTable(D.orders.filter(o => me.role === 'admin' || o.uid === me.id))}</div></div>`;
   if (view === 'wallet') return walletView();
   return dashView();
 }
 
 function dashView() {
-  const vis = D.services.filter(s => !s.archived && (activeHub === 'all' || s.cat === activeHub));
-  const apiList = vis.filter(s => s.isApi);
-  const manualList = vis.filter(s => !s.isApi);
+  const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
+  const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
+  const doneCnt = myOrds.filter(o => o.status === 'Completed').length;
+  const allVis = D.services.filter(s => !s.archived && s.on !== false);
+  const vipSvc = allVis.find(s => s.id === 'SRV0009');
+  const filtered = allVis.filter(s => activeHub === 'all' || s.cat === activeHub);
+  const apiList = filtered.filter(s => s.isApi);
+  const manualList = filtered.filter(s => !s.isApi && s.id !== (vipSvc && vipSvc.id));
+
   return `
-  <div class="hub-3d-grid">${HUB_TILES.map(t => `<button class="hub-3d-tile ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><span class="hub-3d-ico"><img src="${t.icon}"></span><span class="hub-3d-lbl">${esc(t.label)}</span></button>`).join('')}</div>
-  <div class="api-section-wrap">
-    <h3 style="margin-bottom:12px">⚡ Instant API Services (${apiList.length})</h3>
-    <div class="gdsd-grid">${apiList.map(s => `<div class="api-card-3d" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="api-3d-icon-box"><img src="${esc(s.icon)}"></div><div><b>${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel)}</small></div></div><div class="gdsd-foot"><span class="api-badge-glow">${rupee(finalPrice(s))}</span><span class="btn s">Apply →</span></div></div>`).join('')}</div>
+  <div class="stat-grid-4">
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">💳</div><div><small>Wallet Balance</small><b>${rupee(me.wallet)}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${myOrds.length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${pendingCnt}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${doneCnt}</b></div></div>
   </div>
-  <div class="card">
-    <h3 style="margin-bottom:12px">🛠️ Manual & VIP Services (${manualList.length})</h3>
-    <div class="gdsd-grid">${manualList.map((s, i) => `<div class="gdsd-card" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico"><img src="${esc(s.icon)}"></div><div><b>${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.deliveryTime || 'Fast')}</small></div></div><div class="gdsd-foot"><span style="color:${CARD_COLORS[i%CARD_COLORS.length]};font-weight:800">${rupee(finalPrice(s))}</span><span class="btn s">Apply →</span></div></div>`).join('')}</div>
-  </div>`;
+
+  ${vipSvc ? `
+    <div class="vip-banner-v2" onclick="openServiceDetail('${vipSvc.id}')">
+      <div class="vip-left">
+        <div class="vip-crown">👑</div>
+        <div>
+          <span class="vip-pill">👑 TOP PREMIUM SERVICE</span>
+          <h3>${esc(vipSvc.name)} — ${rupee(finalPrice(vipSvc))}</h3>
+          <small>${esc(vipSvc.desc || 'Sabse premium service — Reject par poora paisa turant wallet me wapas.')}</small>
+        </div>
+      </div>
+      <button class="vip-btn">Open VIP Desk →</button>
+    </div>
+  ` : ''}
+
+  <div class="search-bar-v2" onclick="openSearchModal()">
+    <span>🔍 Yahan service ka naam dhoondhein...</span>
+    <kbd>Ctrl + K</kbd>
+  </div>
+
+  <div class="hub-row-v2">
+    ${HUB_TILES.map(t => `<button class="hub-tile-v2 ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><img src="${t.icon}" alt="${esc(t.label)}"><span>${esc(t.label)}</span></button>`).join('')}
+    <button class="hub-hide-btn" onclick="hubOpen=!hubOpen;render()">${hubOpen ? 'Hide Sub Box ▲' : 'Show Sub Box ▼'}</button>
+  </div>
+
+  ${hubOpen ? `
+    <section class="sec-panel">
+      <div class="sec-hdr api">
+        <span>⚡ Instant API Services (${apiList.length})</span>
+        <small>✅ Fast • Secure • Reliable</small>
+      </div>
+      <div class="api-body-wrap">
+        <div class="api-grid-v2">
+          ${apiList.map(s => `
+            <div class="api-card-v2" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Instant API')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="badge-api-live">API LIVE</span>
+                <button class="btn-apply-green">Apply →</button>
+              </div>
+            </div>
+          `).join('') || '<p style="color:var(--mut)">Is category me koi API service nahi hai.</p>'}
+        </div>
+        <div class="api-promo-side">
+          <div class="api-promo-check">✓</div>
+          <b>Instant<br>API Services</b>
+          <span class="api-promo-pill">100% Reliable</span>
+          <div style="color:#facc15;font-size:13px;letter-spacing:2px">★★★★★</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec-panel">
+      <div class="sec-hdr manual">
+        <span>🛠️ Manual & Staff Services (${manualList.length})</span>
+        <small>👍 Easy Process • Quick Service</small>
+      </div>
+      <div class="manual-grid-v2">
+        ${manualList.map((s, i) => {
+          const col = CARD_COLORS[i % CARD_COLORS.length];
+          return `
+            <div class="manual-card-v2" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2" style="background:${col}18"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Tap for rate')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="tap-rate-lbl">Tap for rate</span>
+                <button class="btn-apply-col">Apply →</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p style="color:var(--mut)">Is category me koi Manual service nahi hai.</p>'}
+      </div>
+    </section>
+  ` : ''}
+
+  <section class="sec-panel">
+    <div class="sec-hdr orders">
+      <span>🕒 Recent Orders</span>
+      <button class="vip-btn" style="padding:5px 12px;font-size:11.5px" onclick="view='orders';render()">View All Orders →</button>
+    </div>
+    <div style="padding:0">${ordersTable(myOrds.slice(0, 5))}</div>
+  </section>`;
 }
 
 function openServiceDetail(id) {
@@ -575,7 +721,7 @@ async function submitOrder(id) {
 }
 
 function walletView() {
-  return `<div class="card"><h3>Wallet Balance: ${rupee(me.wallet)}</h3><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="margin-top:8px" onclick="startRazorpayPayment()">💳 Add Money</button></div>`;
+  return `<div class="card"><h3>Wallet Balance: ${rupee(me.wallet)}</h3><label>Add Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="margin-top:8px" onclick="startRazorpayPayment()">💳 Add Money</button></div>`;
 }
 
 async function startRazorpayPayment() {
@@ -595,7 +741,7 @@ async function startRazorpayPayment() {
 }
 
 function ordersTable(list) {
-  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>${list.map(o => `<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="color:var(--mut)">No orders</p>';
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th></tr>${list.map(o => `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
 }
 
 window.addEventListener('DOMContentLoaded', init);
