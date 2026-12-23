@@ -23,9 +23,8 @@ const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
   ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
   : null;
 
-// Quizella API Proxy Config (Set in Render Environment Variables)
 const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
-const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://api.quizella.in').trim().replace(/\/+$/, '');
+const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.org').trim().replace(/\/+$/, '');
 
 let state = null, rev = 0, lastBackup = 0;
 
@@ -69,7 +68,6 @@ function persist() {
   fs.renameSync(tmp, FILE);
 }
 
-// ================= v3.1 ADDITIONS (safe merge, file storage, legacy migration) =================
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const EXTERNALIZE_MIN = 20000;
 const MIME_EXT = {
@@ -157,27 +155,12 @@ function ensureAdvanceService(st) {
   st.services.push({
     id: 'SRV0009',
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
-    price: 100,
-    discount: 0,
-    commission: 0,
+    price: 100, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
-    cat: 'exam',
-    placement: 'main',
-    serverLabel: 'PREMIUM DARK AUTO SERVER',
-    badge: 'VIP',
-    cardStyle: 'banner',
-    badgeColor: '#ea580c',
-    badgeBlink: true,
-    showInMarquee: true,
-    sortOrder: -100,
-    deliveryTime: '10 Min',
-    isApi: false,
-    provider: 'manual',
+    cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP',
+    sortOrder: -100, deliveryTime: '10 Min', isApi: false, provider: 'manual',
     desc: 'Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
-    on: true,
-    visCust: true,
-    visStaff: true,
-    archived: false,
+    on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
       { label: 'Password', type: 'text', placeholder: 'JAISE AB12CD', req: true },
@@ -186,13 +169,7 @@ function ensureAdvanceService(st) {
       { label: 'Applicant ki Passport Size Photo', type: 'file', req: true },
       { label: 'Message', type: 'text', placeholder: 'Admin ko dikhega', req: false }
     ],
-    instructions: [
-      '9, 10 ya 11 digit ka Application Number sahi dalein.',
-      'SMS me aaya 6 character ka Password dalein.',
-      '01011990 type karein — apne aap 01-01-1990 ho jayega.',
-      'Saaf passport size photo (JPG / PNG / GIF / PDF, 1 MB tak) upload karein.',
-      'Reject hone par poora paisa turant wallet me wapas aa jayega.'
-    ]
+    instructions: ['9, 10 ya 11 digit ka Application Number sahi dalein.', 'Reject hone par poora paisa turant wallet me wapas aa jayega.']
   });
   return true;
 }
@@ -345,7 +322,6 @@ function startupMigrations() {
 }
 startupMigrations();
 recordSnap();
-// ================= END v3.1 ADDITIONS =================
 
 function dispatchTelegramAlert(text) {
   if (!state || !state.settings) return;
@@ -377,7 +353,16 @@ function forwardQuizella(endpoint, payload, cb) {
     return cb({ ok: false, status: 400, error: 'Invalid Quizella endpoint URL' });
   }
 
-  const bodyStr = JSON.stringify(payload || {});
+  if (payload && typeof payload === 'object') {
+    Object.entries(payload).forEach(([k, v]) => {
+      if (v === undefined || v === null) return;
+      const s = String(v).trim();
+      if (!s || s.startsWith('data:')) return;
+      targetUrl.searchParams.set(k, s);
+    });
+  }
+  targetUrl.searchParams.set('api_key', QUIZZELLA_API_KEY);
+
   const isHttps = targetUrl.protocol === 'https:';
   const lib = isHttps ? https : http;
 
@@ -385,14 +370,9 @@ function forwardQuizella(endpoint, payload, cb) {
     hostname: targetUrl.hostname,
     port: targetUrl.port || (isHttps ? 443 : 80),
     path: targetUrl.pathname + targetUrl.search,
-    method: 'POST',
+    method: 'GET',
     timeout: 30000,
-    headers: {
-      'Content-Type': 'application/json',
-      'Content-Length': Buffer.byteLength(bodyStr),
-      'Authorization': 'Bearer ' + QUIZZELLA_API_KEY,
-      'x-api-key': QUIZZELLA_API_KEY
-    }
+    headers: { 'X-API-Key': QUIZZELLA_API_KEY }
   }, apiRes => {
     const chunks = [];
     apiRes.on('data', c => chunks.push(c));
@@ -400,14 +380,19 @@ function forwardQuizella(endpoint, payload, cb) {
       const raw = Buffer.concat(chunks).toString('utf8');
       let parsed = null;
       try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
-      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 && !(parsed && (parsed.status === false || parsed.error));
-      cb({ ok, status: apiRes.statusCode || 500, data: parsed, error: ok ? null : (parsed && (parsed.message || parsed.error) || 'API request failed') });
+      const isSuccess = apiRes.statusCode >= 200 && apiRes.statusCode < 300 &&
+        parsed && (parsed.ok === true || parsed.status === true) && !parsed.error;
+      cb({
+        ok: isSuccess,
+        status: isSuccess ? 200 : (apiRes.statusCode >= 400 ? apiRes.statusCode : 400),
+        data: parsed,
+        error: isSuccess ? null : ((parsed && (parsed.message || parsed.error)) || 'Quizella API request failed')
+      });
     });
   });
 
   req.on('timeout', () => { req.destroy(); cb({ ok: false, status: 504, error: 'Quizella API timeout' }); });
   req.on('error', err => cb({ ok: false, status: 502, error: err.message || 'Quizella connection error' }));
-  req.write(bodyStr);
   req.end();
 }
 
@@ -451,7 +436,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // Quizella API Proxy (Keeps API Key strictly on server)
   if (url === '/api/quizella-proxy' && req.method === 'POST') {
     return readBody(req, res, j => {
       const { endpoint, payload } = j || {};
@@ -462,18 +446,13 @@ http.createServer((req, res) => {
     });
   }
 
-  // Razorpay: Create Order
   if (url === '/api/create-order' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay Keys Render Environment me set nahi hain' });
     return readBody(req, res, async j => {
       const amt = Math.round(Number(j.amount || 0));
       if (!amt || amt < 1 || amt > 50000) return send(res, 400, { error: 'Sahi amount (₹1 - ₹50000) dalein' });
       try {
-        const order = await rzp.orders.create({
-          amount: amt * 100,
-          currency: 'INR',
-          receipt: 'rcpt_' + Date.now()
-        });
+        const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
         send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
       } catch (err) {
         send(res, 500, { error: err.message || 'Order creation failed' });
@@ -481,7 +460,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // Razorpay: Verify Payment & Instant Wallet Add
   if (url === '/api/verify-payment' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay configured nahi hai' });
     return readBody(req, res, j => {
@@ -510,27 +488,16 @@ http.createServer((req, res) => {
       const paySeq = (state.seq && state.seq.PAY) ? state.seq.PAY++ : Date.now();
       const payId = 'PAY' + String(paySeq).padStart(4, '0');
       state.pays.unshift({
-        id: payId,
-        uid: user.id,
-        uname: user.u,
-        amt,
-        utr: razorpay_payment_id,
-        mode: 'Razorpay Auto',
-        status: 'Completed',
-        t: new Date().toLocaleString('en-IN')
+        id: payId, uid: user.id, uname: user.u, amt, utr: razorpay_payment_id,
+        mode: 'Razorpay Auto', status: 'Completed', t: new Date().toLocaleString('en-IN')
       });
       rev++;
       persist();
-
-      dispatchTelegramAlert(
-        `⚡ <b>Razorpay Auto Payment!</b>\n<b>User:</b> ${user.name} (${user.u})\n<b>Amount:</b> ₹${amt}\n<b>Payment ID:</b> ${razorpay_payment_id}`
-      );
-
+      dispatchTelegramAlert(`⚡ <b>Razorpay Auto Payment!</b>\n<b>User:</b> ${user.name} (${user.u})\n<b>Amount:</b> ₹${amt}\n<b>Payment ID:</b> ${razorpay_payment_id}`);
       send(res, 200, { ok: true, wallet: user.wallet, payId });
     });
   }
 
-  // Save State
   if (url === '/api/state' && req.method === 'PUT') {
     return readBody(req, res, body => {
       const d = body && body.data;
