@@ -247,7 +247,7 @@ let D = {
 };
 
 let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
-let secretModal = false, selectedService = null;
+let secretModal = false, selectedService = null, adminTab = 'services';
 let cap = {};
 const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
 newCap();
@@ -425,13 +425,14 @@ async function secretLogin() {
   const u = $('#sec_u').value.trim(), h = await hash($('#sec_p').value);
   const user = D.users.find(x => x.role === 'admin' && x.u === u && x.hash === h);
   if (!user) return toast('Galat admin credentials');
-  me = user; sessionStorage.setItem('pp_me', me.id); secretModal = false; view = 'dash'; render();
+  me = user; sessionStorage.setItem('pp_me', me.id); secretModal = false; view = 'dash'; adminTab = 'services'; render();
 }
 
 function logout() { me = null; sessionStorage.removeItem('pp_me'); newCap(); render(); }
 
 function shell(body) {
   const S = D.settings || {};
+  const isAdmin = me.role === 'admin';
   const isCust = me.role === 'customer';
   const panList = D.services.filter(s => !s.archived && s.cat === 'pan');
   return `
@@ -439,7 +440,7 @@ function shell(body) {
   <header class="pp-topbar">
     <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
       <div class="pp-brand-ico">🖨️</div>
-      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : ''}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
     <div class="pp-top-actions">
       <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
@@ -451,26 +452,35 @@ function shell(body) {
 
   <div class="main-layout">
     <aside class="left-bar">
-      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">⊞ Dashboard</button>
+      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : '⊞ Dashboard'}</button>
       ${isCust ? `
         <div class="sb-wal-card" onclick="view='wallet';render()">
           <div><small>Balance</small><b>${rupee(me.wallet)}</b></div>
           <span class="sb-wal-add">+ Add</span>
         </div>
       ` : ''}
-      <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a>
-      <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
-      ${isCust ? `<a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>` : ''}
 
-      <div class="sb-hdr">API INSTANT SERVICES</div>
-      <a class="side-menu-link" onclick="activeHub='farmer';view='dash';render()">⚡ e-Shram & UAN <span>›</span></a>
+      ${isAdmin ? `
+        <div class="sb-hdr">ADMIN CONTROL</div>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='services'?'on':''}" onclick="view='dash';adminTab='services';render()">⚡ Add API & Manual Service</a>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending').length})</a>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='users'?'on':''}" onclick="view='dash';adminTab='users';render()">👥 Users & Wallet (${D.users.length})</a>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='settings'?'on':''}" onclick="view='dash';adminTab='settings';render()">⚙️ Portal Settings</a>
+        <div class="sb-hdr">PREVIEW</div>
+        <a class="side-menu-link ${view==='cust_preview'?'on':''}" onclick="view='cust_preview';render()">👁️ Customer Dashboard View</a>
+      ` : `
+        <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a>
+        <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
+        <a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>
+        <div class="sb-hdr">API INSTANT SERVICES</div>
+        <a class="side-menu-link" onclick="activeHub='farmer';view='dash';render()">⚡ e-Shram & UAN <span>›</span></a>
+        <div class="sb-hdr">PAN CARD SERVICES</div>
+        <a class="side-menu-link pan-hl" onclick="activeHub='pan';view='dash';render()">💳 PAN Services <span>›</span></a>
+        ${panList.map(s => `<div class="side-sub-link" onclick="openServiceDetail('${s.id}')">→ ${esc(s.name)}</div>`).join('')}
+        <a class="side-menu-link" onclick="view='orders';render()" style="margin-top:6px">💬 Complaints</a>
+        <a class="side-menu-link" onclick="view='wallet';render()">🔑 Profile / Password</a>
+      `}
 
-      <div class="sb-hdr">PAN CARD SERVICES</div>
-      <a class="side-menu-link pan-hl" onclick="activeHub='pan';view='dash';render()">💳 PAN Services <span>›</span></a>
-      ${panList.map(s => `<div class="side-sub-link" onclick="openServiceDetail('${s.id}')">→ ${esc(s.name)}</div>`).join('')}
-
-      <a class="side-menu-link" onclick="view='orders';render()" style="margin-top:6px">💬 Complaints</a>
-      <a class="side-menu-link" onclick="view='wallet';render()">🔑 Profile / Password</a>
       <a class="side-menu-link" onclick="logout()" style="color:#dc2626">🚪 Logout</a>
 
       <div class="sb-promo-box">
@@ -490,12 +500,257 @@ function shell(body) {
 }
 
 function getViewContent() {
+  if (me.role === 'admin' && view === 'dash') return adminPanelView();
+  if (view === 'cust_preview') return dashView();
   if (view === 'service_detail') return serviceDetailView();
   if (view === 'orders') return `<div class="sec-panel"><div class="sec-hdr orders"><span>🕒 All Orders</span></div><div style="padding:12px">${ordersTable(D.orders.filter(o => me.role === 'admin' || o.uid === me.id))}</div></div>`;
   if (view === 'wallet') return walletView();
   return dashView();
 }
 
+// ==================== DEDICATED ADMIN PANEL (SEPARATE FROM CUSTOMER) ====================
+function adminPanelView() {
+  const apiServices = D.services.filter(s => !s.archived && !!s.isApi);
+  const manualServices = D.services.filter(s => !s.archived && !s.isApi);
+  const pendingOrds = D.orders.filter(o => o.status === 'Pending');
+  const totalRev = D.orders.filter(o => o.status === 'Completed').reduce((a, b) => a + Number(b.price || 0), 0);
+
+  return `
+  <div class="stat-grid-4">
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">⚡</div><div><small>API Services</small><b>${apiServices.length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">🛠️</div><div><small>Manual Services</small><b>${manualServices.length}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Total Revenue</small><b>${rupee(totalRev)}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">⏳</div><div><small>Pending Orders</small><b>${pendingOrds.length}</b></div></div>
+  </div>
+
+  <div class="admin-tabs">
+    <button class="admin-tab-btn ${adminTab==='services'?'on':''}" onclick="adminTab='services';render()">⚡ Add API & Manual Services</button>
+    <button class="admin-tab-btn ${adminTab==='orders'?'on':''}" onclick="adminTab='orders';render()">📦 Orders Queue (${pendingOrds.length})</button>
+    <button class="admin-tab-btn ${adminTab==='users'?'on':''}" onclick="adminTab='users';render()">👥 Users & Wallet (${D.users.length})</button>
+    <button class="admin-tab-btn ${adminTab==='settings'?'on':''}" onclick="adminTab='settings';render()">⚙️ Settings</button>
+  </div>
+
+  ${adminTab === 'services' ? adminServicesTab(apiServices, manualServices) : ''}
+  ${adminTab === 'orders' ? adminOrdersTab() : ''}
+  ${adminTab === 'users' ? adminUsersTab() : ''}
+  ${adminTab === 'settings' ? adminSettingsTab() : ''}
+  `;
+}
+
+function adminServicesTab(apiServices, manualServices) {
+  const catOpts = (D.categories || DEFAULT_CATEGORIES).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  return `
+  <div class="admin-split-2">
+    <div class="admin-col-card">
+      <div class="admin-col-hdr api"><span>⚡ Special API Service Add (Docs JSON Paste)</span><small>Auto → API Column</small></div>
+      <div class="admin-col-body">
+        <label>Quizella JSON Docs Paste Karein (method, service_code, parameters, request_url)</label>
+        <textarea id="adm_api_json" class="json-box" placeholder='{\n  "method": "GET",\n  "service_code": "rc_pdf",\n  "parameters": [{ "name": "rc", "required": true }],\n  "request_url": "https://quizella.org/api/v1/rc.php?rc=..."\n}'></textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <div><label>Service Name (Optional override)</label><input id="adm_api_name" placeholder="Auto from service_code"></div>
+          <div><label>Price (₹)</label><input id="adm_api_price" type="number" value="20"></div>
+          <div><label>Category</label><select id="adm_api_cat">${catOpts}</select></div>
+          <div><label>Icon URL (Optional)</label><input id="adm_api_icon" placeholder="https://..."></div>
+        </div>
+        <button class="btn g" style="width:100%;margin-top:10px" onclick="adminAddApiFromJson()">⚡ Add to API Services Column</button>
+      </div>
+    </div>
+
+    <div class="admin-col-card">
+      <div class="admin-col-hdr manual"><span>🛠️ Manual Service Add</span><small>Auto → Manual Column</small></div>
+      <div class="admin-col-body">
+        <label>Service Name *</label><input id="adm_man_name" placeholder="e.g. Voter Correction">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><label>Price (₹)</label><input id="adm_man_price" type="number" value="50"></div>
+          <div><label>Category</label><select id="adm_man_cat">${catOpts}</select></div>
+        </div>
+        <label>Form Fields (comma separated labels)</label>
+        <input id="adm_man_fields" placeholder="Full Name, Mobile Number, DOB">
+        <label>Description</label>
+        <input id="adm_man_desc" placeholder="Short description">
+        <label>Icon URL (Optional)</label>
+        <input id="adm_man_icon" placeholder="https://...">
+        <button class="btn" style="width:100%;margin-top:10px;background:#7c3aed" onclick="adminAddManualService()">🛠️ Add to Manual Services Column</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="admin-split-2" style="margin-top:14px">
+    <div class="admin-col-card">
+      <div class="admin-col-hdr api"><span>⚡ API Services Column (${apiServices.length})</span></div>
+      <div class="tw"><table><tr><th>ID</th><th>Name</th><th>Price</th><th>Action</th></tr>
+        ${apiServices.map(s => `<tr><td>${s.id}</td><td><b>${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.apiEndpoint||'')}</small></td><td>${rupee(s.price)}</td><td><button class="btn s o" onclick="adminEditPrice('${s.id}')">₹</button> <button class="btn s r" onclick="adminDeleteService('${s.id}')">✕</button></td></tr>`).join('')}
+      </table></div>
+    </div>
+    <div class="admin-col-card">
+      <div class="admin-col-hdr manual"><span>🛠️ Manual Services Column (${manualServices.length})</span></div>
+      <div class="tw"><table><tr><th>ID</th><th>Name</th><th>Price</th><th>Action</th></tr>
+        ${manualServices.map(s => `<tr><td>${s.id}</td><td><b>${esc(s.name)}</b></td><td>${rupee(s.price)}</td><td><button class="btn s o" onclick="adminEditPrice('${s.id}')">₹</button> <button class="btn s r" onclick="adminDeleteService('${s.id}')">✕</button></td></tr>`).join('')}
+      </table></div>
+    </div>
+  </div>`;
+}
+
+async function adminAddApiFromJson() {
+  const raw = ($('#adm_api_json').value || '').trim();
+  if (!raw) return toast('JSON docs paste karein');
+  let doc;
+  try { doc = JSON.parse(raw); } catch (e) { return toast('Invalid JSON format'); }
+
+  let endpoint = '';
+  if (doc.request_url) {
+    try { endpoint = new URL(doc.request_url).pathname; } catch (e) { endpoint = String(doc.request_url).split('?')[0]; }
+  } else if (doc.endpoint) {
+    endpoint = doc.endpoint;
+  }
+  if (!endpoint) return toast('JSON me request_url ya endpoint nahi mila');
+
+  const rawCode = String(doc.service_code || 'API Service').replace(/[_-]+/g, ' ');
+  const name = ($('#adm_api_name').value || '').trim() || rawCode.replace(/\b\w/g, c => c.toUpperCase());
+  const price = Number($('#adm_api_price').value || 20);
+  const cat = $('#adm_api_cat').value || 'manual';
+  const icon = ($('#adm_api_icon').value || '').trim() || 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Zap/3D/zap_3d.png';
+
+  const fields = (Array.isArray(doc.parameters) ? doc.parameters : [])
+    .filter(p => p && p.name && String(p.name).toLowerCase() !== 'api_key')
+    .map(p => ({
+      label: String(p.desc || p.name).slice(0, 48),
+      param: String(p.name),
+      type: 'text',
+      placeholder: String(p.value || p.name),
+      req: !!p.required
+    }));
+
+  const newSvc = {
+    id: nextId('SRV', 4),
+    name, price, discount: 0, commission: 0,
+    icon, cat, placement: 'main',
+    serverLabel: 'Quizella Instant API',
+    badge: 'API LIVE',
+    sortOrder: 50,
+    deliveryTime: 'Instant',
+    isApi: true,
+    provider: 'quizella',
+    apiEndpoint: endpoint,
+    desc: `${name} — instant API service.`,
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: fields.length ? fields : [{ label: 'Input Value', param: 'value', type: 'text', placeholder: 'Enter value', req: true }],
+    instructions: ['Sahi details darj karein.', 'API fail hone par auto-refund hoga.']
+  };
+
+  D.services.push(newSvc);
+  await syncRemote(true);
+  toast(`API Service added: ${newSvc.name}`);
+  render();
+}
+
+async function adminAddManualService() {
+  const name = ($('#adm_man_name').value || '').trim();
+  if (!name) return toast('Service name zaroori hai');
+  const price = Number($('#adm_man_price').value || 0);
+  const cat = $('#adm_man_cat').value || 'manual';
+  const desc = ($('#adm_man_desc').value || '').trim() || 'Manual processing service';
+  const icon = ($('#adm_man_icon').value || '').trim() || 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png';
+  const fieldNames = ($('#adm_man_fields').value || 'Full Name, Mobile Number').split(',').map(x => x.trim()).filter(Boolean);
+
+  const newSvc = {
+    id: nextId('SRV', 4),
+    name, price, discount: 0, commission: 0,
+    icon, cat, placement: 'main',
+    serverLabel: 'Manual / Staff Team',
+    badge: 'MANUAL',
+    sortOrder: 60,
+    deliveryTime: 'Fast',
+    isApi: false,
+    provider: 'manual',
+    desc, on: true, visCust: true, visStaff: true, archived: false,
+    fields: fieldNames.map(lbl => ({ label: lbl, type: 'text', placeholder: `Enter ${lbl}`, req: true })),
+    instructions: ['Sahi details darj karein.', 'Reject hone par paisa wallet me wapas hoga.']
+  };
+
+  D.services.push(newSvc);
+  await syncRemote(true);
+  toast(`Manual Service added: ${newSvc.name}`);
+  render();
+}
+
+async function adminEditPrice(id) {
+  const s = D.services.find(x => x.id === id);
+  if (!s) return;
+  const p = prompt(`Naya price dalein (${s.name}):`, s.price);
+  if (p === null) return;
+  s.price = Math.max(0, Number(p || 0));
+  await syncRemote(true);
+  toast('Price updated');
+  render();
+}
+
+async function adminDeleteService(id) {
+  if (!confirm('Is service ko delete karein?')) return;
+  D.services = D.services.filter(x => x.id !== id);
+  await syncRemote(true);
+  toast('Deleted');
+  render();
+}
+
+function adminOrdersTab() {
+  return `<div class="sec-panel"><div class="sec-hdr orders"><span>📦 All Orders Queue (${D.orders.length})</span></div><div class="tw"><table>
+    <tr><th>ID</th><th>User</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Action</th></tr>
+    ${D.orders.map(o => `<tr>
+      <td><b>#${esc(o.id)}</b></td><td>${esc(o.uname)}</td><td>${esc(o.sname)}</td>
+      <td>${o.isApi?'⚡ API':'🛠️ Manual'}</td><td>${rupee(o.price)}</td>
+      <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+      <td style="white-space:nowrap">${o.status==='Pending'?`<button class="btn s g" onclick="adminOrderStatus('${o.id}','Completed')">Done</button> <button class="btn s r" onclick="adminOrderStatus('${o.id}','Rejected')">Reject</button>`:'-'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--mut)">No orders</td></tr>'}
+  </table></div></div>`;
+}
+
+async function adminOrderStatus(id, status) {
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  if (status === 'Rejected' && o.status !== 'Rejected') {
+    const u = D.users.find(x => x.id === o.uid);
+    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
+  }
+  o.status = status;
+  await syncRemote(true);
+  toast(`Order #${id} → ${status}`);
+  render();
+}
+
+function adminUsersTab() {
+  return `<div class="sec-panel"><div class="sec-hdr api"><span>👥 Users & Wallet (${D.users.length})</span></div><div class="tw"><table>
+    <tr><th>ID</th><th>Name</th><th>Username</th><th>Role</th><th>Wallet</th><th>Action</th></tr>
+    ${D.users.map(u => `<tr>
+      <td>${esc(u.id)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.u)}</td><td>${esc(u.role)}</td><td><b>${rupee(u.wallet)}</b></td>
+      <td><button class="btn s g" onclick="adminWalletAdd('${u.id}')">+ / - ₹</button></td>
+    </tr>`).join('')}
+  </table></div></div>`;
+}
+
+async function adminWalletAdd(uid) {
+  const amt = Number(prompt('Amount add karein (minus ke liye - lagayein):', '100') || 0);
+  if (!amt) return;
+  await syncRemote(false);
+  const u = D.users.find(x => x.id === uid);
+  if (!u) return;
+  u.wallet = Math.max(0, Number(u.wallet || 0) + amt);
+  await syncRemote(true);
+  toast('Wallet updated');
+  render();
+}
+
+function adminSettingsTab() {
+  const S = D.settings || {};
+  return `<div class="card"><h3>⚙️ Portal Settings</h3>
+    <label>Portal Title</label><input id="as_tit" value="${esc(S.title||'')}">
+    <label>Top Notice Ticker</label><input id="as_not" value="${esc(S.notice||'')}">
+    <button class="btn g" style="margin-top:10px" onclick="D.settings.title=$('#as_tit').value;D.settings.notice=$('#as_not').value;syncRemote(true).then(()=>{toast('Saved');render();})">💾 Save Settings</button>
+  </div>`;
+}
+
+// ==================== CUSTOMER DASHBOARD VIEW ====================
 function dashView() {
   const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
   const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
