@@ -40,7 +40,7 @@ const SEED_SERVICES = [
       'Reject hone par poora paisa turant wallet me wapas aa jayega.'
     ]
   },
-  // ==== QUIZELLA API SERVICES (isApi: true, Dark Premier Section) ====
+  // ==== QUIZELLA API SERVICES (isApi: true, 3D Icon Box Section) ====
   {
     id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
@@ -277,6 +277,16 @@ function ensureSeedServices() {
       D.services.push(JSON.parse(JSON.stringify(seed)));
     }
   });
+
+  // Deduplicate by normalized name
+  const seen = new Set();
+  D.services = D.services.filter(s => {
+    const key = norm(s.name);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
   const ll = D.services.find(s => s && s.id === 'SRV0009');
   if (ll) { ll.sortOrder = -100; ll.premiumDark = true; ll.badge = 'VIP'; }
 }
@@ -702,10 +712,10 @@ function dashView() {
 
   return `${dashStats()}
   ${vipService ? `
-    <div class="card" style="background:linear-gradient(135deg,#090d24 0%,#1e1b4b 55%,#312e81 100%);color:#fff;border:2px solid #facc15;box-shadow:0 14px 34px rgba(15,23,42,.45);cursor:pointer" onclick="openServiceDetail('${vipService.id}')">
+    <div class="card" style="background:linear-gradient(135deg,#090d24 0%,#1e1b4b 55%,#312e81 100%);color:#fff;border:2px solid #facc15;box-shadow:0 14px 34px rgba(15,23,42,.35);cursor:pointer" onclick="openServiceDetail('${vipService.id}')">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:12px">
-          <div class="gdsd-ico"><img src="${esc(vipService.icon)}" alt="LL Exam"></div>
+          <div class="api-3d-icon-box" style="background:linear-gradient(145deg,#ca8a04,#facc15)"><img src="${esc(vipService.icon)}" alt="LL Exam"></div>
           <div>
             <span class="tag" style="background:#facc15;color:#0f172a;border-color:#facc15">👑 TOP PREMIUM SERVICE</span>
             <h3 style="margin-top:5px">${esc(vipService.name)} — ${rupee(finalPrice(vipService))}</h3>
@@ -721,31 +731,34 @@ function dashView() {
   ${hubOpen ? `<div class="card hub-panel-card"><div class="hub-panel-head"><div><span class="tag CODE-TAG">CATEGORY FILTER</span><h3 style="display:inline-block;margin-left:8px">${esc(hubTitle)} (${hubServices.length})</h3></div><button class="btn s dark" onclick="hubOpen=false;render()">Hide Hub Box</button></div><div class="hub-sub-row">${hubServices.map(s => `<button class="hub-sub-chip" onclick="openServiceDetail('${s.id}')"><span>${esc(s.name)}</span><small>${s.isApi?'⚡ API':'🛠️ Staff'}</small></button>`).join('') || '<span style="color:var(--mut)">Is hub me koi service nahi hai</span>'}</div></div>` : ''}
 
   <div class="api-section-wrap">
-    <div class="hub-panel-head" style="margin-bottom:12px">
+    <div class="hub-panel-head" style="margin-bottom:14px">
       <div>
-        <span class="api-badge-glow">⚡ AUTO API SERVER</span>
-        <h3 style="display:inline-block;margin-left:8px;color:#fff">Instant API Services (${apiServices.length})</h3>
+        <span class="api-badge-glow">⚡ 3D API SERVER</span>
+        <h3 style="display:inline-block;margin-left:8px">Instant API Services (${apiServices.length})</h3>
       </div>
-      <small style="color:#94a3b8">Fail hone par turant auto-refund</small>
+      <small style="color:var(--mut)">Fail hone par turant auto-refund</small>
     </div>
     <div class="gdsd-grid" style="margin-bottom:0">
       ${apiServices.map(s => `
-        <div class="api-card-dark" onclick="openServiceDetail('${s.id}')">
+        <div class="api-card-3d" onclick="openServiceDetail('${s.id}')">
           <div class="gdsd-row">
-            <div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '⚡')}</div>
-            <div><b style="font-size:13.5px;color:#f8fafc">${esc(s.name)}</b><br><small>${esc(s.serverLabel || 'Instant Auto API')}</small></div>
+            <div class="api-3d-icon-box">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : `<span style="font-size:24px">${esc(s.icon || '⚡')}</span>`}</div>
+            <div>
+              <b style="font-size:13.5px">${esc(s.name)}</b><br>
+              <small style="color:var(--mut)">${esc(s.serverLabel || 'Instant Auto API')}</small>
+            </div>
           </div>
           <div class="gdsd-foot">
             <span class="api-badge-glow">${esc(s.badge || 'API LIVE')}</span>
-            <span class="btn s" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">Apply →</span>
+            <span class="btn s" style="background:linear-gradient(135deg,#2563eb,#4f46e5)">Apply →</span>
           </div>
         </div>
-      `).join('') || '<p style="color:#94a3b8">Koi API service active nahi hai.</p>'}
+      `).join('') || '<p style="color:var(--mut)">Koi API service active nahi hai.</p>'}
     </div>
   </div>
 
   <div class="card">
-    <div class="hub-panel-head" style="margin-bottom:10px"><h3>🛠️ Manual & Staff Services (${manualServices.length})</h3><small style="color:var(--mut)">Admin / Staff team dwara fast processing</small></div>
+    <div class="hub-panel-head" style="margin-bottom:12px"><h3>🛠️ Manual & Staff Services (${manualServices.length})</h3><small style="color:var(--mut)">Admin / Staff team dwara fast processing</small></div>
     <div class="gdsd-grid" style="margin-bottom:0">${manualServices.map((s, idx) => { const col = CARD_COLORS[idx % CARD_COLORS.length]; return `<div class="gdsd-card" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')"><div class="gdsd-row"><div class="gdsd-ico">${s.icon && (s.icon.startsWith('http') || s.icon.startsWith('data:')) ? `<img src="${s.icon}">` : esc(s.icon || '📄')}</div><div><b style="font-size:13.5px">${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.serverLabel || s.deliveryTime || 'Tap for rate')}</small></div></div><div class="gdsd-foot"><span style="color:${col};font-size:11.5px;font-weight:800">Tap to view rate</span><span class="btn s" style="background:${col}">Apply →</span></div></div>`; }).join('')}</div>
   </div>
   <div class="card"><h3 style="margin-bottom:10px">Recent Orders</h3>${ordersTable(myOrders().slice(0, 6))}</div>`;
