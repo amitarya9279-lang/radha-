@@ -83,7 +83,7 @@ const SEED_SERVICES = [
     desc: 'PAN number daalein - naam, pita ka naam, DOB, gender turant', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
-      { label: 'Customer Consent', param: 'consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
+      { label: 'Customer Consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
     ],
     instructions: ['Record na mile to auto-refund.', 'Customer ki sahmati zaroori hai.']
   },
@@ -119,7 +119,7 @@ const SEED_SERVICES = [
     fields: [
       { label: 'Step', param: 'send', type: 'dropdown', opts: '1,0', req: false },
       { label: 'Verify Step (go=1 for OTP verify)', param: 'go', type: 'dropdown', opts: ',1', req: false },
-      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true },
       { label: 'New Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true },
       { label: 'OTP (only when go=1)', param: 'otp', type: 'text', placeholder: 'OTP received on mobile', req: false }
@@ -127,17 +127,17 @@ const SEED_SERVICES = [
     instructions: ['Step 1 me sirf send=1 chunein (OTP bhejne ke liye).', 'Step 2 me go=1 aur OTP daal kar submit karein.']
   },
   {
-    id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, commission: 0,
+    id: 'SRV0022', name: 'Aadhaar to UAN Find', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png',
     cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToUanFind.php',
-    desc: '12-digit ID number aur DOB se UAN / e-Shram number turant nikalein.',
+    desc: 'Aadhaar number aur DOB se 12-digit UAN / e-Shram number turant nikalein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (YYYY-MM-DD / DD-MM-YYYY)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }
     ],
-    instructions: ['Sahi 12-digit ID aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
+    instructions: ['Sahi 12-digit Aadhaar aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
   },
   {
     id: 'SRV0023', name: 'UAN to e-Shram PDF', price: 25, discount: 0, commission: 0,
@@ -153,30 +153,30 @@ const SEED_SERVICES = [
     instructions: ['12-digit UAN number aur DOB sahi dalein.', 'API fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    id: 'SRV0024', name: 'Aadhaar to e-Shram PDF', price: 25, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
     cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramPdf.php',
-    desc: '12-digit ID number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
+    desc: 'Aadhaar number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
     ],
-    instructions: ['Sahi ID number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
   },
   {
-    id: 'SRV0025', name: 'ID to e-Shram Details', price: 20, discount: 0, commission: 0,
+    id: 'SRV0025', name: 'Aadhaar to e-Shram Details', price: 20, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
     cat: 'farmer', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramDetails.php',
-    desc: 'ID aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
+    desc: 'Aadhaar aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'ID Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: 'Enter 12-digit ID', req: true },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
       { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
     ],
-    instructions: ['Sahi ID number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
   },
   {
     id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, commission: 0,
@@ -196,7 +196,7 @@ const SEED_SERVICES = [
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png',
     cat: 'pdf', placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AayushmanInfo.php',
-    desc: 'Ration, ID, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
+    desc: 'Ration, Aadhaar, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'ID Type', param: 'id_type', type: 'dropdown', opts: 'ration,aadhaar,abha,pmjay', req: true },
@@ -369,7 +369,6 @@ async function hash(p) {
   return t;
 }
 
-// Merge & Replace Matching Services (Zero Duplicates)
 function ensureSeedServices() {
   if (!Array.isArray(D.services)) D.services = [];
   D.services = D.services.filter(s => s && !s._dupVariant && !String(s.id || '').startsWith('DUP_'));
@@ -883,15 +882,153 @@ function dashStats() {
 const myOrders = () => me.role === 'admin' ? D.orders : me.role === 'staff' ? ((me.services||[]).includes('ALL') ? D.orders : D.orders.filter(o => (me.services||[]).includes(o.sid))) : D.orders.filter(o => o.uid === me.id);
 function openServiceDetail(id) { selectedService = D.services.find(x => x.id === id); if (me && me.role === 'admin') { openSvcEditor(id); return; } view = 'service_detail'; render(); }
 
+function downloadBase64Pdf(base64Str, filename = 'document.pdf') {
+  if (!base64Str) return toast('PDF available nahi hai');
+  const clean = String(base64Str).replace(/^data:application\/pdf;base64,/, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 function serviceDetailView() {
-  const s = selectedService; if (!s) return '<div class="card">Service nahi mili</div>';
-  const fp = finalPrice(s), low = me.wallet < fp, catSiblings = D.services.filter(x => x.on !== false && !x.archived && x.cat === s.cat);
-  const isDarkCard = s.id === 'SRV0009' || !!s.isApi;
-  return `<button class="btn s dark" style="margin-bottom:12px" onclick="view='dash';render()">← Back</button>
-  ${catSiblings.length > 1 ? `<div class="hub-sub-row" style="margin-bottom:12px">${catSiblings.map(x => `<button class="hub-sub-chip ${x.id===s.id?'on':''}" onclick="openServiceDetail('${x.id}')"><span>${esc(x.name)}</span></button>`).join('')}</div>` : ''}
-  <div class="two">
-    <div class="card" style="${isDarkCard ? 'background:#0f172a;color:#f8fafc;border-color:#38bdf8' : 'border-color:#2563eb'}"><h3 style="margin-bottom:6px">${esc(s.name)} — <span style="color:#22c55e">${rupee(fp)}</span></h3>${s.isApi?`<span class="api-badge-glow" style="margin-bottom:8px;display:inline-block">⚡ INSTANT API</span>`:''}${s.desc ? `<p style="opacity:.85;margin-bottom:8px">${esc(s.desc)}</p>` : ''}${(s.fields||[]).map((f,i)=>`<label>${esc(f.label)} ${f.req?'<span style="color:#f87171">*</span>':'(Optional)'}</label>${f.type==='dropdown'?`<select id="sf_${i}">${(f.opts||'').split(',').map(o=>`<option value="${esc(o.trim().startsWith('--')?'':o.trim())}">${esc(o.trim())}</option>`).join('')}</select>`:f.type==='file'?`<input id="sf_${i}" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`:`<input id="sf_${i}" type="${f.type||'text'}" placeholder="${esc(f.placeholder||'')}">`}`).join('')}<button class="btn g" style="width:100%;margin-top:12px" onclick="submitOrder('${s.id}')" ${low?'disabled':''}>✈ Submit Order (${rupee(fp)})</button></div>
-    <div class="card" style="border-color:#f97316"><h3>⚠️ Instructions</h3><ul style="margin:10px 0 0 18px;line-height:1.7;color:var(--mut)">${(s.instructions||['Sahi details darj karein.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  const s = selectedService;
+  if (!s) return '<div class="card">Service nahi mili</div>';
+
+  const fp = finalPrice(s);
+  const low = Number(me.wallet || 0) < fp;
+  const fields = s.fields || [];
+  const catSiblings = D.services.filter(x => x.on !== false && !x.archived && x.cat === s.cat);
+  const recentOrders = (D.orders || []).filter(o => o.uid === me.id && o.sid === s.id).slice(0, 8);
+  const isUpperField = lbl => /number|pan|uan|aadhaar|vehicle|rc|dl|epic|otp|code/i.test(String(lbl || ''));
+
+  const fieldHtml = (f, i) => {
+    const labelText = esc(f.label);
+    const star = f.req ? '<span class="req-star">*</span>' : '';
+    let control = '';
+    if (f.type === 'dropdown') {
+      const opts = (f.opts || '').split(',').map(o => o.trim()).filter(Boolean);
+      control = `<select id="sf_${i}" class="sd-fill-select">${opts.map(o => {
+        const val = o.startsWith('--') ? '' : o;
+        return `<option value="${esc(val)}">${esc(o)}</option>`;
+      }).join('')}</select>`;
+    } else if (f.type === 'file') {
+      control = `<input id="sf_${i}" class="sd-fill-input" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`;
+    } else {
+      const upperClass = isUpperField(f.label) ? 'uppercase' : '';
+      control = `<input id="sf_${i}" class="sd-fill-input ${upperClass}" type="${f.type || 'text'}" placeholder="${esc(f.placeholder || '')}">`;
+    }
+    const hint = f.placeholder ? `<div class="sd-hint">Example: ${esc(f.placeholder)}</div>` : '';
+    return `<div class="sd-field"><label>${labelText} ${star}</label>${control}${hint}</div>`;
+  };
+
+  const hasRateBox = fields.length % 2 === 1;
+  const pairedFields = fields.map((f, i) => fieldHtml(f, i));
+  if (hasRateBox) {
+    pairedFields.push(`
+      <div class="sd-field">
+        <label>&nbsp;</label>
+        <div class="sd-rate-box">
+          <div><b>ⓘ Rate:</b> ${rupee(fp)} per ${s.isApi ? 'API Request' : 'Order'}</div>
+          <div><b>Balance:</b> ${rupee(me.wallet)}</div>
+        </div>
+      </div>
+    `);
+  }
+
+  const features = (s.features && s.features.length) ? s.features : [
+    s.isApi ? 'Instant API response & auto-refund on failure' : 'Fast processing by portal team',
+    `Delivery time: ${s.deliveryTime || 'Instant'}`,
+    '1-click download from Recent Downloads history',
+    'Wallet balance protected against failed requests'
+  ];
+
+  const steps = (s.instructions && s.instructions.length) ? s.instructions : [
+    'Required details fill box me darj karein.',
+    'Optional options (agar hon) chunein.',
+    'Generate / Submit par click karein — wallet se charge katega.',
+    'Result / PDF history se download karein.'
+  ];
+
+  const noteText = s.note || (fields.some(x => !x.req)
+    ? '⚠️ Required fields zaroori hain; optional fields zaroorat ke hisaab se bharein.'
+    : '⚠️ Sahi details fill karein; fail hone par paisa wallet me auto-refund hoga.');
+
+  return `
+  ${catSiblings.length > 1 ? `
+    <div class="hub-sub-row" style="margin-bottom:12px">
+      ${catSiblings.map(x => `<button class="hub-sub-chip ${x.id === s.id ? 'on' : ''}" onclick="openServiceDetail('${x.id}')"><span>${esc(x.name)}</span></button>`).join('')}
+    </div>
+  ` : ''}
+
+  <div class="sd-layout">
+    <div class="sd-panel">
+      <div class="sd-hdr plum">
+        <span>📄 ${esc(s.name)}</span>
+        <button class="sd-back-btn" onclick="view='dash';render()">← Back</button>
+      </div>
+      <div class="sd-body">
+        <div class="sd-form-grid">${pairedFields.join('')}</div>
+
+        ${!hasRateBox ? `
+          <div class="sd-rate-box" style="margin-top:16px">
+            <div><b>ⓘ Rate:</b> ${rupee(fp)} per ${s.isApi ? 'API Request' : 'Order'}</div>
+            <div><b>Balance:</b> ${rupee(me.wallet)}</div>
+          </div>
+        ` : ''}
+
+        <div class="sd-action-bar">
+          <div class="sd-price-cell">${rupee(fp)}</div>
+          <button class="sd-submit-cell" onclick="submitOrder('${s.id}')" ${low ? 'disabled' : ''}>
+            ${s.isApi ? '⚡ Generate / Run API' : '✈ Submit Order'}
+          </button>
+        </div>
+
+        <div class="sd-recent-title">🕒 Recent Downloads</div>
+        <div class="tw">
+          <table class="sd-table">
+            <thead>
+              <tr><th>#</th><th>Details</th><th>Status</th><th>Date</th><th>₹</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              ${recentOrders.length ? recentOrders.map((o, idx) => {
+                const firstVal = Object.values(o.formData || {}).find(v => typeof v === 'string' && !v.startsWith('data:')) || o.id;
+                const pdfB64 = o.apiResult && (o.apiResult.pdf_base64 || (o.apiResult.data && o.apiResult.data.pdf_base64));
+                const fname = (o.apiResult && o.apiResult.filename) || `${o.id}.pdf`;
+                return `
+                  <tr>
+                    <td>${idx + 1}</td>
+                    <td><b>${esc(String(firstVal).slice(0, 22))}</b></td>
+                    <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+                    <td><small>${esc(o.t || '')}</small></td>
+                    <td>${rupee(o.price)}</td>
+                    <td>${pdfB64 ? `<button class="sd-dl-btn" onclick="downloadBase64Pdf('${esc(pdfB64)}','${esc(fname)}')">⬇</button>` : '-'}</td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--mut)">Is service ka koi recent record nahi hai</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="sd-panel">
+      <div class="sd-hdr teal"><span>ⓘ About This Service</span></div>
+      <div class="sd-body">
+        <div class="sd-sec-title">✔ Features:</div>
+        <ul class="sd-list">${features.map(x => `<li>✅ ${esc(x)}</li>`).join('')}</ul>
+
+        <div class="sd-sec-title">⚙ How It Works:</div>
+        <ol class="sd-steps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+
+        <div class="sd-warn-box">${esc(noteText)}</div>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -907,7 +1044,7 @@ async function submitOrder(id) {
       ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(el.files[0]); })
       : (el.value || '').trim();
     formData[f.label] = val;
-    apiPayload[f.param || f.label] = val;
+    if (val) apiPayload[f.param || f.label] = val;
   }
 
   me.wallet -= fp; const ordId = nextId('ORD', 6);
