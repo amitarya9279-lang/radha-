@@ -14,30 +14,45 @@ const MAX_BODY = 100 * 1024 * 1024;
 
 const RZP_KEY_ID = (process.env.RZP_KEY_ID || '').trim();
 const RZP_KEY_SECRET = (process.env.RZP_KEY_SECRET || '').trim();
-const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET) ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET }) : null;
+const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
+  ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
+  : null;
 
 const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
 const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.org').trim().replace(/\/+$/, '');
 
-let state = { users: [], services: [], orders: [], pays: [], complaints: [], patches: [], seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 }, settings: { title: 'PDF PRINT PORTAL' } };
+let state = {
+  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [], notifications: [], walletTxns: [],
+  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
+  settings: { title: 'FAST PRINT PORTAL', notice: 'Welcome to Fast Print Portal' }
+};
 let rev = 1;
 
 try {
-  const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  state = j.data || j;
-  rev = j.rev || 1;
+  if (fs.existsSync(FILE)) {
+    const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    state = Object.assign(state, j.data || j);
+    rev = j.rev || 1;
+  }
 } catch (e) {}
 
 function persist() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({ rev, data: state }));
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ rev, data: state }));
+    fs.renameSync(tmp, FILE);
+  } catch (e) {}
 }
 
 function forwardQuizella(endpoint, payload, cb) {
-  if (!QUIZZELLA_API_KEY) return cb({ ok: false, status: 500, error: 'QUIZZELLA_API_KEY set nahi hai' });
+  if (!QUIZZELLA_API_KEY) {
+    return cb({ ok: false, status: 500, error: 'QUIZZELLA_API_KEY Render Environment me set nahi hai' });
+  }
   const cleanEp = String(endpoint || '').startsWith('/') ? String(endpoint) : '/' + String(endpoint || '');
   let targetUrl;
-  try { targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp); } catch (e) { return cb({ ok: false, status: 400, error: 'Invalid endpoint' }); }
+  try { targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp); }
+  catch (e) { return cb({ ok: false, status: 400, error: 'Invalid endpoint' }); }
 
   if (payload && typeof payload === 'object') {
     Object.entries(payload).forEach(([k, v]) => {
@@ -55,7 +70,7 @@ function forwardQuizella(endpoint, payload, cb) {
     port: targetUrl.port || (targetUrl.protocol === 'https:' ? 443 : 80),
     path: targetUrl.pathname + targetUrl.search,
     method: 'GET',
-    timeout: 30000,
+    timeout: 25000,
     headers: { 'X-API-Key': QUIZZELLA_API_KEY }
   }, apiRes => {
     const chunks = [];
@@ -64,37 +79,65 @@ function forwardQuizella(endpoint, payload, cb) {
       const raw = Buffer.concat(chunks).toString('utf8');
       let parsed = null;
       try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
-      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 && parsed && (parsed.ok === true || parsed.status === true) && !parsed.error;
-      cb({ ok, status: ok ? 200 : 400, data: parsed, error: ok ? null : (parsed && (parsed.message || parsed.error)) || 'API failed' });
+      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 &&
+        parsed && (parsed.ok === true || parsed.status === true) && !parsed.error;
+      cb({
+        ok,
+        status: ok ? 200 : (apiRes.statusCode >= 400 ? apiRes.statusCode : 400),
+        data: parsed,
+        error: ok ? null : ((parsed && (parsed.message || parsed.error)) || 'API failed')
+      });
     });
   });
-  req.on('error', err => cb({ ok: false, status: 502, error: err.message }));
+  req.on('timeout', () => { req.destroy(); cb({ ok: false, status: 504, error: 'Quizella API timeout' }); });
+  req.on('error', err => cb({ ok: false, status: 502, error: err.message || 'Connection error' }));
   req.end();
 }
 
-const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const send = (res, code, obj) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+};
+
 function readBody(req, res, cb) {
   let size = 0; const chunks = [];
-  req.on('data', c => { size += c.length; if (size > MAX_BODY) { send(res, 413, { error: 'Too large' }); return req.destroy(); } chunks.push(c); });
-  req.on('end', () => { try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch (e) { send(res, 400, { error: 'Invalid JSON' }); } });
+  req.on('data', c => {
+    size += c.length;
+    if (size > MAX_BODY) { send(res, 413, { error: 'Too large' }); return req.destroy(); }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
+    catch (e) { send(res, 400, { error: 'Invalid JSON' }); }
+  });
 }
 
 http.createServer((req, res) => {
-  const url = req.url.split('?')[0];
-  if (url === '/api/state' && req.method === 'GET') return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY, data: state });
-  if (url === '/api/quizella-proxy' && req.method === 'POST') return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
+  const url = (req.url || '/').split('?')[0];
+  if (url === '/api/rev' && req.method === 'GET') {
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY });
+  }
+  if (url === '/api/state' && req.method === 'GET') {
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: !!QUIZZELLA_API_KEY, data: state });
+  }
+  if (url === '/api/quizella-proxy' && req.method === 'POST') {
+    return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
+  }
   if (url === '/api/create-order' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
     return readBody(req, res, async j => {
-      const amt = Math.round(Number(j.amount || 0));
-      const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
-      send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
+      try {
+        const amt = Math.round(Number(j.amount || 0));
+        const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
+        send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
+      } catch (err) { send(res, 500, { error: err.message }); }
     });
   }
   if (url === '/api/verify-payment' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
     return readBody(req, res, j => {
-      const expected = crypto.createHmac('sha256', RZP_KEY_SECRET).update(j.razorpay_order_id + '|' + j.razorpay_payment_id).digest('hex');
+      const expected = crypto.createHmac('sha256', RZP_KEY_SECRET)
+        .update(j.razorpay_order_id + '|' + j.razorpay_payment_id).digest('hex');
       if (expected !== j.razorpay_signature) return send(res, 400, { error: 'Invalid signature' });
       const user = (state.users || []).find(u => u.id === j.uid);
       if (!user) return send(res, 404, { error: 'User not found' });
@@ -110,9 +153,11 @@ http.createServer((req, res) => {
       send(res, 200, { rev });
     });
   }
-  const serve = (fp, ct) => fs.existsSync(fp) ? (res.writeHead(200, { 'Content-Type': ct }), res.end(fs.readFileSync(fp))) : (res.writeHead(404), res.end('Not found'));
+  const serve = (fp, ct) => fs.existsSync(fp)
+    ? (res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'no-cache' }), res.end(fs.readFileSync(fp)))
+    : (res.writeHead(404), res.end('Not found'));
   if (url === '/' || url === '/index.html') return serve(path.join(__dirname, 'index.html'), 'text/html; charset=utf-8');
   if (url === '/style.css') return serve(path.join(__dirname, 'style.css'), 'text/css; charset=utf-8');
   if (url === '/script.js') return serve(path.join(__dirname, 'script.js'), 'application/javascript; charset=utf-8');
   res.writeHead(404); res.end('Not found');
-}).listen(PORT, () => console.log('Running on ' + PORT));
+}).listen(PORT, () => console.log('Fast Print Portal running on ' + PORT));
