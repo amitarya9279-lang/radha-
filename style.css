@@ -446,14 +446,14 @@ html.dark .auth-topbar { background: rgba(15,23,42,0.88); }
 }
 .api-grid-v2 {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
   gap: 10px;
 }
 .api-card-v2 {
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 10px;
+  border-radius: 13px;
+  padding: 13px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -465,15 +465,15 @@ html.dark .api-card-v2 { background: #1e293b; border-color: #334155; color: #f8f
 .api-card-v2:hover { transform: translateY(-2px); border-color: #2563eb; box-shadow: 0 8px 18px rgba(37,99,235,0.14); }
 .svc-row-v2 { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .svc-ico-v2 {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   background: linear-gradient(145deg, #dbeafe, #bfdbfe);
 }
-.svc-ico-v2 img { width: 24px; height: 24px; object-fit: contain; }
+.svc-ico-v2 img { width: 32px; height: 32px; object-fit: contain; filter: contrast(1.25) saturate(1.35) brightness(0.88); }
 .svc-row-v2 b { display: block; font-size: 12px; line-height: 1.2; color: var(--text); }
 .svc-row-v2 small { display: block; font-size: 10px; color: var(--mut); }
 .svc-foot-v2 {
