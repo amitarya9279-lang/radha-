@@ -950,3 +950,8 @@ th { background: var(--surface-2); font-weight: 800; }
 .admin-col-card table { min-width: 520px; }
 .admin-col-card td, .admin-col-card th { white-space: nowrap; vertical-align: middle; }
 .admin-col-card td:last-child { display: flex; gap: 6px; align-items: center; }
+
+@media (max-width: 600px) {
+  .auth-wrap.v4 .captcha-3d-box { grid-template-columns: auto 1fr auto !important; }
+  .captcha-math-3d { color: #f8fafc !important; background: #1e293b !important; font-size: 13px !important; }
+}
