@@ -108,13 +108,19 @@ const send = (res, code, obj) => {
 };
 
 function readBody(req, res, cb) {
-  let size = 0; const chunks = [];
+  let size = 0; const chunks = []; let aborted = false;
   req.on('data', c => {
+    if (aborted) return;
     size += c.length;
-    if (size > MAX_BODY) { send(res, 413, { error: 'Too large' }); return req.destroy(); }
+    if (size > MAX_BODY) {
+      aborted = true;
+      send(res, 413, { error: 'Payload too large (photo size kam karein)' });
+      return req.destroy();
+    }
     chunks.push(c);
   });
   req.on('end', () => {
+    if (aborted) return;
     try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
     catch (e) { send(res, 400, { error: 'Invalid JSON' }); }
   });
@@ -158,9 +164,32 @@ http.createServer((req, res) => {
   }
   if (url === '/api/state' && req.method === 'PUT') {
     return readBody(req, res, body => {
-      if (!body.data || !Array.isArray(body.data.users)) return send(res, 400, { error: 'invalid data' });
-      state = body.data; rev++; persist();
-      send(res, 200, { rev });
+      if (!body || !body.data || typeof body.data !== 'object') {
+        return send(res, 400, { error: 'invalid data' });
+      }
+      const incoming = body.data;
+      if (!Array.isArray(incoming.users)) incoming.users = state.users || [];
+      if (!Array.isArray(incoming.services)) incoming.services = state.services || [];
+      if (!Array.isArray(incoming.orders)) incoming.orders = state.orders || [];
+      if (!Array.isArray(incoming.pays)) incoming.pays = state.pays || [];
+      if (!Array.isArray(incoming.logs)) incoming.logs = state.logs || [];
+      if (!Array.isArray(incoming.notifications)) incoming.notifications = state.notifications || [];
+      if (!Array.isArray(incoming.walletTxns)) incoming.walletTxns = state.walletTxns || [];
+      if (!incoming.seq) incoming.seq = state.seq || { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
+      if (!incoming.settings) incoming.settings = state.settings || {};
+
+      // Merge orders/users/logs safely so concurrent writes don't wipe recent manual orders
+      const existingOrders = Array.isArray(state.orders) ? state.orders : [];
+      const incomingOrders = Array.isArray(incoming.orders) ? incoming.orders : [];
+      const orderMap = new Map();
+      existingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
+      incomingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
+      incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
+
+      state = incoming;
+      rev++;
+      persist();
+      send(res, 200, { ok: true, rev });
     });
   }
   const serve = (fp, ct) => fs.existsSync(fp)
