@@ -939,6 +939,7 @@ async function saveOrderSuccessWithFile(id) {
   if (note) o.adminNote = note;
   pushUserNotification(o.uid, `Order #${id} Completed`, `Aapka order #${id} (${o.sname}) complete ho gaya hai.${fileData ? ' File attach kar di gayi hai.' : ''}`, 'success');
   recordAuditLog('Order Complete', `#${id} ${fileName || ''}`);
+  sendTgAlert(`✅ <b>Order #${id} Completed</b>\nService: ${o.sname}\nUser: ${o.uname}${fileName ? '\nFile: ' + fileName : ''}`);
   await syncRemote(true);
   $('#searchModal').innerHTML = '';
   toast(`Order #${id} Completed`);
@@ -958,6 +959,7 @@ async function saveOrderRejectReason(id) {
   o.rejectReason = reason;
   pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
   recordAuditLog('Order Reject', `#${id}: ${reason}`);
+  sendTgAlert(`❌ <b>Order #${id} Rejected & Refunded</b>\nService: ${o.sname}\nUser: ${o.uname}\nReason: ${reason}`);
   await syncRemote(true);
   $('#searchModal').innerHTML = '';
   toast(`Order #${id} Rejected & Refunded`);
@@ -1124,6 +1126,8 @@ function adminWebSettingsTab() {
       <div><label>WhatsApp Number</label><input id="ws_wa" value="${esc(S.waNumber||'')}"></div>
       <div><label>Top Notice</label><input id="ws_notice" value="${esc(S.notice||'')}"></div>
       <div><label>Quizella API Key (Fallback)</label><input id="ws_qkey" type="password" value="${esc(S.quizellaApiKey||'')}" placeholder="QuiZella_..."></div>
+      <div><label>Telegram Bot Token</label><input id="ws_tgtoken" type="password" value="${esc(S.tgBotToken||'')}" placeholder="123456:ABC-DEF..."></div>
+      <div><label>Telegram Chat ID</label><input id="ws_tgchat" value="${esc(S.tgChatId||'')}" placeholder="-1001234567890"></div>
     </div>
     <button class="btn g" style="margin-top:10px" onclick="adminSaveWebSettings()">💾 Save Website Settings</button>
   </div>`;
@@ -1137,6 +1141,10 @@ async function adminSaveWebSettings() {
   D.settings.notice = ($('#ws_notice').value || '').trim();
   const qk = ($('#ws_qkey') && $('#ws_qkey').value || '').trim();
   if (qk) D.settings.quizellaApiKey = qk;
+  const tkt = ($('#ws_tgtoken') && $('#ws_tgtoken').value || '').trim();
+  const tgc = ($('#ws_tgchat') && $('#ws_tgchat').value || '').trim();
+  if (tkt) D.settings.tgBotToken = tkt;
+  if (tgc) D.settings.tgChatId = tgc;
   recordAuditLog('Website Settings', 'Updated');
   await syncRemote(true);
   toast('Saved');
@@ -1419,6 +1427,17 @@ function pushUserNotification(uid, title, msg, type = 'info') {
   if (D.notifications.length > 200) D.notifications.length = 200;
 }
 
+
+function sendTgAlert(text) {
+  try {
+    fetch('/api/telegram-alert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
 function recordAuditLog(action, detail = '') {
   if (!Array.isArray(D.logs)) D.logs = [];
   D.logs.unshift({ t: now(), by: me ? `${me.name} (${me.role})` : 'System', action, detail });
@@ -1544,6 +1563,7 @@ async function submitOrder(id) {
 
   D.orders.unshift(newOrder);
   recordAuditLog('Order Submit', `#${ordId} ${s.name} -> ${newOrder.status}`);
+  sendTgAlert(`🆕 <b>New Order #${ordId}</b>\nUser: ${me.name} (${me.u})\nService: ${s.name}\nAmount: ₹${fp}\nStatus: ${newOrder.status}`);
   try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
 
   if (!s.isApi) {
