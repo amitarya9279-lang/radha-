@@ -450,7 +450,7 @@ function authView() {
 
 function secretDeskView() {
   if (!secretModal) return '';
-  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:380px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
+  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
 }
 
 async function custLogin() {
@@ -489,22 +489,24 @@ async function custReg() {
 async function secretLogin() {
   const u = ($('#sec_u').value || '').trim();
   const rawPass = $('#sec_p').value || '';
+  const roleSel = ($('#sec_role') && $('#sec_role').value) || 'auto';
   const h = await hash(rawPass);
-  let user = D.users.find(x => x.role === 'admin' && x.u === u && x.hash === h);
+  let user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
   if (!user) {
     await syncRemote(false);
-    user = D.users.find(x => x.role === 'admin' && x.u === u && x.hash === h);
+    user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
   }
   if (!user && !D.users.length && u === 'admin' && rawPass) {
     user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
     D.users.push(user);
   }
-  if (!user) return toast('Galat admin credentials');
+  if (!user) return toast('Galat admin/staff credentials');
+  if (roleSel !== 'auto' && user.role !== roleSel) return toast(`Yeh account ${user.role} ke liye hai`);
   me = user;
   sessionStorage.setItem('pp_me', me.id);
   secretModal = false;
   view = 'dash';
-  adminTab = 'dashboard';
+  adminTab = 'orders';
   render();
   syncRemote(true);
 }
@@ -521,7 +523,7 @@ function shell(body) {
   <header class="pp-topbar">
     <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
       <div class="pp-brand-ico">🖨️</div>
-      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : ''}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : (me.role === 'staff' ? '• STAFF' : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
     <div class="pp-top-actions">
       <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
@@ -533,7 +535,7 @@ function shell(body) {
 
   <div class="main-layout">
     <aside class="left-bar">
-      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : '⊞ Dashboard'}</button>
+      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : (me.role === 'staff' ? '🧑‍💼 Staff Panel' : '⊞ Dashboard')}</button>
       ${isCust ? `
         <div class="sb-wal-card" onclick="view='wallet';render()">
           <div><small>Balance</small><b>${rupee(me.wallet)}</b></div>
@@ -541,14 +543,16 @@ function shell(body) {
         </div>
       ` : ''}
 
-      ${isAdmin ? `
-        <div class="sb-hdr">ADMIN CONTROL</div>
-        <a class="side-menu-link ${view==='dash'&&adminTab==='services'?'on':''}" onclick="view='dash';adminTab='services';render()">⚡ Add API & Manual Service</a>
+      ${(isAdmin || me.role === 'staff') ? `
+        <div class="sb-hdr">${isAdmin ? 'ADMIN CONTROL' : 'STAFF DESK'}</div>
         <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending').length})</a>
-        <a class="side-menu-link ${view==='dash'&&adminTab==='users'?'on':''}" onclick="view='dash';adminTab='users';render()">👥 Users & Wallet (${D.users.length})</a>
-        <a class="side-menu-link ${view==='dash'&&adminTab==='settings'?'on':''}" onclick="view='dash';adminTab='settings';render()">⚙️ Portal Settings</a>
-        <div class="sb-hdr">PREVIEW</div>
-        <a class="side-menu-link ${view==='cust_preview'?'on':''}" onclick="view='cust_preview';render()">👁️ Customer Dashboard View</a>
+        ${isAdmin ? `
+          <a class="side-menu-link ${view==='dash'&&adminTab==='api_svc'?'on':''}" onclick="view='dash';adminTab='api_svc';render()">⚡ Add API & Manual Service</a>
+          <a class="side-menu-link ${view==='dash'&&adminTab==='users'?'on':''}" onclick="view='dash';adminTab='users';render()">👥 Users & Staff (${D.users.length})</a>
+          <a class="side-menu-link ${view==='dash'&&adminTab==='web_settings'?'on':''}" onclick="view='dash';adminTab='web_settings';render()">⚙️ Portal Settings</a>
+          <div class="sb-hdr">PREVIEW</div>
+          <a class="side-menu-link ${view==='cust_preview'?'on':''}" onclick="view='cust_preview';render()">👁️ Customer Dashboard View</a>
+        ` : ''}
       ` : `
         <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a>
         <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
@@ -581,7 +585,7 @@ function shell(body) {
 }
 
 function getViewContent() {
-  if (me.role === 'admin' && view === 'dash') return adminPanelView();
+  if ((me.role === 'admin' || me.role === 'staff') && view === 'dash') return adminPanelView();
   if (view === 'cust_preview') return dashView();
   if (view === 'service_detail') return serviceDetailView();
   if (view === 'orders') {
@@ -837,6 +841,8 @@ async function adminDeleteService(id) {
   render();
 }
 
+let activeOrderModalId = null;
+
 function adminOrdersTab() {
   const filters = ['All', 'Pending', 'Processing', 'Completed', 'Rejected'];
   const list = (D.orders || []).filter(o => orderFilter === 'All' || o.status === orderFilter);
@@ -847,20 +853,115 @@ function adminOrdersTab() {
       ${filters.map(f => `<button class="admin-tab-btn ${orderFilter===f?'on':''}" onclick="orderFilter='${f}';render()">${f}</button>`).join('')}
     </div>
     <div class="tw"><table>
-      <tr><th>ID</th><th>User</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Error / Note</th><th>Action</th></tr>
-      ${list.map(o => `<tr>
-        <td><b>#${esc(o.id)}</b></td><td>${esc(o.uname)}</td><td>${esc(o.sname)}</td>
-        <td>${o.isApi?'⚡ API':'🛠️ Manual'}</td><td>${rupee(o.price)}</td>
-        <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
-        <td><small style="color:#dc2626">${esc(o.errorMsg||'')}</small></td>
-        <td style="white-space:nowrap">
-          <button class="btn s" onclick="adminOrderStatus('${o.id}','Processing')">Processing</button>
-          <button class="btn s g" onclick="adminOrderStatus('${o.id}','Completed')">Complete</button>
-          <button class="btn s r" onclick="adminOrderStatus('${o.id}','Rejected')">Reject</button>
-        </td>
-      </tr>`).join('') || '<tr><td colspan="8" style="text-align:center">No orders</td></tr>'}
+      <tr><th>ID</th><th>User</th><th>Service</th><th>Customer Data</th><th>Price</th><th>Status</th><th>Note / Proof</th><th>Action</th></tr>
+      ${list.map(o => {
+        const fd = o.formData || {};
+        const pairs = Object.entries(fd).filter(([k,v]) => typeof v === 'string' && !v.startsWith('data:')).slice(0,2);
+        const summary = pairs.map(([k,v]) => `${k}: ${v}`).join(' · ') || o.id;
+        return `<tr>
+          <td><b>#${esc(o.id)}</b></td>
+          <td>${esc(o.uname)}</td>
+          <td><b>${esc(o.sname)}</b><br><small style="color:var(--mut)">${o.isApi?'⚡ API':'🛠️ Manual'}</small></td>
+          <td style="max-width:220px"><small>${esc(summary.slice(0,70))}</small><br><button class="btn s dark" onclick="openOrderActionModal('${o.id}','view')">👁️ Data</button></td>
+          <td>${rupee(o.price)}</td>
+          <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+          <td><small style="color:${o.status==='Rejected'?'#dc2626':'#16a34a'}">${esc(o.rejectReason || o.errorMsg || (o.resultImage ? '📎 File Attached' : '-'))}</small></td>
+          <td style="white-space:nowrap">
+            <button class="btn s" onclick="adminOrderStatus('${o.id}','Processing')">Processing</button>
+            <button class="btn s g" onclick="openOrderActionModal('${o.id}','complete')">✓ Success + File</button>
+            <button class="btn s r" onclick="openOrderActionModal('${o.id}','reject')">✕ Reject</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="text-align:center">No orders</td></tr>'}
     </table></div>
+  </div>${orderActionModalView()}`;
+}
+
+function openOrderActionModal(id, mode) {
+  activeOrderModalId = id;
+  const sm = $('#searchModal');
+  const o = (D.orders || []).find(x => x.id === id);
+  if (!o || !sm) return;
+  const rows = Object.entries(o.formData || {}).map(([k, v]) => {
+    const isImg = typeof v === 'string' && v.startsWith('data:image');
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(k)}:</b> ${isImg ? `<br><img src="${v}" style="max-width:180px;border-radius:8px;margin-top:4px">` : `<span>${esc(String(v))}</span>`}</div>`;
+  }).join('') || '<p>No form data</p>';
+
+  sm.innerHTML = `
+  <div class="overlay" onclick="if(event.target===this){activeOrderModalId=null;sm.innerHTML=''}">
+    <div class="modal-box" style="max-width:520px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3>Order #${esc(o.id)} — ${esc(o.sname)}</h3>
+        <button class="btn s dark" onclick="activeOrderModalId=null;$('#searchModal').innerHTML=''">✕</button>
+      </div>
+      <div style="max-height:240px;overflow-y:auto;margin-bottom:12px">${rows}</div>
+      ${mode === 'complete' ? `
+        <label>Success Result Image / PDF Upload (Customer ko milega)</label>
+        <input id="ord_res_file" type="file" accept=".jpg,.jpeg,.png,.pdf">
+        <label>Remark / Note (Optional)</label>
+        <input id="ord_res_note" placeholder="Document ready / verified">
+        <button class="btn g" style="width:100%;margin-top:10px" onclick="saveOrderSuccessWithFile('${esc(o.id)}')">✅ Mark Completed & Send to Customer</button>
+      ` : mode === 'reject' ? `
+        <label>Reject Reason (Customer ko dikhega + Auto Refund)</label>
+        <textarea id="ord_rej_reason" placeholder="Jaise: Photo clear nahi hai ya Application No galat hai"></textarea>
+        <button class="btn r" style="width:100%;margin-top:10px" onclick="saveOrderRejectReason('${esc(o.id)}')">✕ Reject Order & Refund Wallet</button>
+      ` : `
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn s g" onclick="openOrderActionModal('${esc(o.id)}','complete')">✓ Success + File</button>
+          <button class="btn s r" onclick="openOrderActionModal('${esc(o.id)}','reject')">✕ Reject</button>
+        </div>
+      `}
+    </div>
   </div>`;
+}
+
+function orderActionModalView() { return ''; }
+
+async function saveOrderSuccessWithFile(id) {
+  const inp = $('#ord_res_file');
+  const note = ($('#ord_res_note') && $('#ord_res_note').value || '').trim();
+  let fileData = '', fileName = '';
+  if (inp && inp.files && inp.files[0]) {
+    const f = inp.files[0];
+    fileName = f.name;
+    fileData = await new Promise(r => {
+      const fr = new FileReader();
+      fr.onload = () => r(fr.result);
+      fr.onerror = () => r('');
+      fr.readAsDataURL(f);
+    });
+  }
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  o.status = 'Completed';
+  if (fileData) { o.resultImage = fileData; o.resultFileName = fileName || 'result.png'; }
+  if (note) o.adminNote = note;
+  pushUserNotification(o.uid, `Order #${id} Completed`, `Aapka order #${id} (${o.sname}) complete ho gaya hai.${fileData ? ' File attach kar di gayi hai.' : ''}`, 'success');
+  recordAuditLog('Order Complete', `#${id} ${fileName || ''}`);
+  await syncRemote(true);
+  $('#searchModal').innerHTML = '';
+  toast(`Order #${id} Completed`);
+  render();
+}
+
+async function saveOrderRejectReason(id) {
+  const reason = ($('#ord_rej_reason') && $('#ord_rej_reason').value || '').trim() || 'Rejected by Admin/Staff';
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  if (o.status !== 'Rejected') {
+    const u = D.users.find(x => x.id === o.uid);
+    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
+  }
+  o.status = 'Rejected';
+  o.rejectReason = reason;
+  pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
+  recordAuditLog('Order Reject', `#${id}: ${reason}`);
+  await syncRemote(true);
+  $('#searchModal').innerHTML = '';
+  toast(`Order #${id} Rejected & Refunded`);
+  render();
 }
 
 async function adminOrderStatus(id, status) {
@@ -879,8 +980,34 @@ async function adminOrderStatus(id, status) {
   render();
 }
 
+
+async function adminCreateStaff() {
+  const name = ($('#stf_name').value || '').trim();
+  const u = ($('#stf_u').value || '').trim();
+  const p = ($('#stf_p').value || '');
+  if (!name || !u || p.length < 6) return toast('Name, username aur min 6-char password dalein');
+  await syncRemote(false);
+  if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
+  const stf = { id: nextId('STF', 4), u, name, role: 'staff', hash: await hash(p), wallet: 0, created: now() };
+  D.users.push(stf);
+  recordAuditLog('Create Staff', `${stf.id} (${u})`);
+  await syncRemote(true);
+  toast(`Staff ID created: ${u}`);
+  render();
+}
+
 function adminUsersTab() {
-  return `<div class="sec-panel"><div class="sec-hdr api"><span>👥 Users Management (${D.users.length})</span></div><div class="tw"><table>
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <h3>🧑‍💼 Create Staff ID</h3>
+    <div class="admin-grid-3">
+      <div><label>Staff Name *</label><input id="stf_name" placeholder="Staff Name"></div>
+      <div><label>Username *</label><input id="stf_u" placeholder="staff1"></div>
+      <div><label>Password (min 6) *</label><input id="stf_p" type="password" placeholder="Password"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="adminCreateStaff()">+ Create Staff Account</button>
+  </div>
+  <div class="sec-panel"><div class="sec-hdr api"><span>👥 Users & Staff Management (${D.users.length})</span></div><div class="tw"><table>
     <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Role</th><th>Wallet</th><th>Status</th><th>Action</th></tr>
     ${D.users.map(u => `<tr>
       <td>${esc(u.id)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.u)}</td><td>${esc(u.mobile||'-')}</td><td>${esc(u.role)}</td>
@@ -1339,7 +1466,6 @@ async function submitOrder(id) {
     if (f.req && !rawVal) {
       lastSubmitErr = `${f.label} zaroori hai.`;
       render();
-      isSubmitting = false;
       return toast(lastSubmitErr);
     }
     let val = rawVal;
@@ -1421,6 +1547,7 @@ async function submitOrder(id) {
   try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
 
   if (!s.isApi) {
+    // Manual order: instant confirmation, sync server in background with 1 silent retry
     lastSubmitMsg = `Order #${ordId} submit ho gaya hai! (Pending)`;
     toast(lastSubmitMsg);
     isSubmitting = false;
@@ -1461,7 +1588,15 @@ async function startRazorpayPayment() {
 }
 
 function ordersTable(list) {
-  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th></tr>${list.map(o => `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Result / Reason</th></tr>${list.map(o => {
+    const hasImg = !!o.resultImage;
+    const reasonHtml = o.status === 'Rejected'
+      ? `<span style="color:#dc2626;font-weight:700">${esc(o.rejectReason || o.errorMsg || 'Rejected')}</span>`
+      : hasImg
+        ? `<a href="${o.resultImage}" download="${esc(o.resultFileName || (o.id + '.png'))}" class="btn s g">⬇ Download File</a>`
+        : `<small style="color:var(--mut)">${esc(o.adminNote || '-')}</small>`;
+    return `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${reasonHtml}</td></tr>`;
+  }).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
 }
 
 window.addEventListener('DOMContentLoaded', init);
