@@ -312,7 +312,6 @@ async function syncRemote(push = false) {
       }, 12000);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        lastSubmitErr = 'Server sync error: ' + (j.error || ('HTTP ' + res.status));
         return false;
       }
       if (j.rev) D.rev = j.rev;
@@ -327,11 +326,18 @@ async function syncRemote(push = false) {
 }
 
 async function init() {
+  try {
+    const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
+    if (bk && bk.data && Array.isArray(bk.data.users) && bk.data.users.length) {
+      adoptState(bk.data, bk.data.rev || D.rev || 0);
+    }
+  } catch (e) {}
   ensureSeedServices();
-  render();
-  await syncRemote(false);
   const sid = sessionStorage.getItem('pp_me');
   if (sid) me = D.users.find(u => u.id === sid) || null;
+  render();
+  await syncRemote(false);
+  if (sid) me = D.users.find(u => u.id === sid) || me;
   render();
 }
 
@@ -448,12 +454,27 @@ function secretDeskView() {
 }
 
 async function custLogin() {
-  if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
-  await syncRemote(false);
-  const u = $('#u_name').value.trim(), h = await hash($('#u_pass').value);
-  const user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+  const capEl = $('#u_cap');
+  if (!capEl || +capEl.value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
+  const u = ($('#u_name').value || '').trim();
+  const h = await hash($('#u_pass').value || '');
+  if (!D.users.length) {
+    try {
+      const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
+      if (bk && bk.data && Array.isArray(bk.data.users)) D.users = bk.data.users;
+    } catch (e) {}
+  }
+  let user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+  if (!user) {
+    await syncRemote(false);
+    user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+  }
   if (!user) return toast('Galat login details');
-  me = user; sessionStorage.setItem('pp_me', me.id); view = 'dash'; render();
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  view = 'dash';
+  render();
+  syncRemote(false).then(() => { if (me) render(); });
 }
 
 async function custReg() {
@@ -466,17 +487,26 @@ async function custReg() {
 }
 
 async function secretLogin() {
-  await syncRemote(false);
   const u = ($('#sec_u').value || '').trim();
   const rawPass = $('#sec_p').value || '';
   const h = await hash(rawPass);
   let user = D.users.find(x => x.role === 'admin' && x.u === u && x.hash === h);
+  if (!user) {
+    await syncRemote(false);
+    user = D.users.find(x => x.role === 'admin' && x.u === u && x.hash === h);
+  }
   if (!user && !D.users.length && u === 'admin' && rawPass) {
     user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
     D.users.push(user);
   }
   if (!user) return toast('Galat admin credentials');
-  me = user; sessionStorage.setItem('pp_me', me.id); secretModal = false; view = 'dash'; adminTab = 'dashboard'; render();
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  secretModal = false;
+  view = 'dash';
+  adminTab = 'dashboard';
+  render();
+  syncRemote(true);
 }
 
 function logout() { me = null; sessionStorage.removeItem('pp_me'); newCap(); render(); }
@@ -1309,6 +1339,7 @@ async function submitOrder(id) {
     if (f.req && !rawVal) {
       lastSubmitErr = `${f.label} zaroori hai.`;
       render();
+      isSubmitting = false;
       return toast(lastSubmitErr);
     }
     let val = rawVal;
@@ -1387,11 +1418,21 @@ async function submitOrder(id) {
 
   D.orders.unshift(newOrder);
   recordAuditLog('Order Submit', `#${ordId} ${s.name} -> ${newOrder.status}`);
+  try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
+
+  if (!s.isApi) {
+    lastSubmitMsg = `Order #${ordId} submit ho gaya hai! (Pending)`;
+    toast(lastSubmitMsg);
+    isSubmitting = false;
+    view = 'orders';
+    render();
+    syncRemote(true).then(ok => { if (!ok) setTimeout(() => syncRemote(true), 2500); });
+    return;
+  }
+
   const saved = await syncRemote(true);
-  if (!saved) {
-    if (!lastSubmitErr.startsWith('Server sync error:')) {
-      lastSubmitErr = 'Server sync me dikkat aayi, local backup me order save ho gaya hai.';
-    }
+  if (!saved && !lastSubmitErr) {
+    lastSubmitMsg = `Order #${ordId} record ho gaya hai (syncing...)`;
   }
   toast(lastSubmitErr || lastSubmitMsg);
   isSubmitting = false;
