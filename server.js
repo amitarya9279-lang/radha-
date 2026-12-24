@@ -178,13 +178,19 @@ http.createServer((req, res) => {
       if (!incoming.seq) incoming.seq = state.seq || { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
       if (!incoming.settings) incoming.settings = state.settings || {};
 
-      // Merge orders/users/logs safely so concurrent writes don't wipe recent manual orders
       const existingOrders = Array.isArray(state.orders) ? state.orders : [];
       const incomingOrders = Array.isArray(incoming.orders) ? incoming.orders : [];
       const orderMap = new Map();
       existingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
       incomingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
       incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
+
+      const existingUsers = Array.isArray(state.users) ? state.users : [];
+      const incomingUsers = Array.isArray(incoming.users) ? incoming.users : [];
+      const userMap = new Map();
+      existingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, u); });
+      incomingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, { ...(userMap.get(u.id) || {}), ...u }); });
+      incoming.users = Array.from(userMap.values());
 
       state = incoming;
       rev++;
