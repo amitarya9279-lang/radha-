@@ -20,7 +20,7 @@ const SEED_SERVICES = [
   {
     id: 'SRV0009',
     name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
-    price: 50, discount: 0, commission: 0,
+    price: 40, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
     cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
     premiumDark: true, isApi: false, provider: 'manual',
@@ -304,13 +304,17 @@ async function fetchWithTimeout(url, opts = {}, ms = 4000) {
 async function syncRemote(push = false) {
   try {
     if (push) {
+      try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
       const res = await fetchWithTimeout('/api/state', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseRev: D.rev || 0, data: D })
-      }, 6000);
-      const j = await res.json();
-      if (!res.ok) return false;
+      }, 12000);
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        lastSubmitErr = 'Server sync error: ' + (j.error || ('HTTP ' + res.status));
+        return false;
+      }
       if (j.rev) D.rev = j.rev;
       return true;
     }
@@ -1309,12 +1313,17 @@ async function submitOrder(id) {
     }
     let val = rawVal;
     if (isFile && el.files && el.files[0]) {
-      val = await new Promise(r => {
-        const fr = new FileReader();
-        fr.onload = () => r(fr.result);
-        fr.onerror = () => r(el.files[0].name);
-        fr.readAsDataURL(el.files[0]);
-      });
+      const fileObj = el.files[0];
+      if (fileObj.size > 350 * 1024) {
+        val = `[File: ${fileObj.name} (${Math.round(fileObj.size/1024)}KB)]`;
+      } else {
+        val = await new Promise(r => {
+          const fr = new FileReader();
+          fr.onload = () => r(fr.result);
+          fr.onerror = () => r(fileObj.name);
+          fr.readAsDataURL(fileObj);
+        });
+      }
     }
     formData[f.label] = val;
     if (val) apiPayload[f.param || f.label] = val;
@@ -1380,7 +1389,9 @@ async function submitOrder(id) {
   recordAuditLog('Order Submit', `#${ordId} ${s.name} -> ${newOrder.status}`);
   const saved = await syncRemote(true);
   if (!saved) {
-    lastSubmitErr = 'Server sync me dikkat aayi, local state me order record hua hai.';
+    if (!lastSubmitErr.startsWith('Server sync error:')) {
+      lastSubmitErr = 'Server sync me dikkat aayi, local backup me order save ho gaya hai.';
+    }
   }
   toast(lastSubmitErr || lastSubmitMsg);
   isSubmitting = false;
