@@ -21,6 +21,36 @@ const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
 const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
 const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.org').trim().replace(/\/+$/, '');
 
+const TG_BOT_TOKEN = (process.env.TG_BOT_TOKEN || '').trim();
+const TG_CHAT_ID = (process.env.TG_CHAT_ID || '').trim();
+
+function sendTelegramAlert(text, cb) {
+  const token = TG_BOT_TOKEN || (state && state.settings && String(state.settings.tgBotToken || '').trim()) || '';
+  const chatId = TG_CHAT_ID || (state && state.settings && String(state.settings.tgChatId || '').trim()) || '';
+  if (!token || !chatId) {
+    if (cb) cb({ ok: false, error: 'Telegram Bot Token / Chat ID set nahi hai' });
+    return;
+  }
+  const body = JSON.stringify({ chat_id: chatId, text: String(text || '').slice(0, 3800), parse_mode: 'HTML' });
+  const req = https.request({
+    hostname: 'api.telegram.org',
+    path: `/bot${token}/sendMessage`,
+    method: 'POST',
+    timeout: 10000,
+    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+  }, r => {
+    const chunks = [];
+    r.on('data', c => chunks.push(c));
+    r.on('end', () => {
+      if (cb) cb({ ok: r.statusCode >= 200 && r.statusCode < 300 });
+    });
+  });
+  req.on('error', () => { if (cb) cb({ ok: false }); });
+  req.write(body);
+  req.end();
+}
+
+
 let state = {
   users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [], notifications: [], walletTxns: [],
   seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
@@ -136,7 +166,10 @@ http.createServer((req, res) => {
     const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
     return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady, data: state });
   }
-  if (url === '/api/quizella-proxy' && req.method === 'POST') {
+  if (url === '/api/telegram-alert' && req.method === 'POST') {
+    return readBody(req, res, j => sendTelegramAlert(j.text || '', r => send(res, 200, r)));
+  }
+    if (url === '/api/quizella-proxy' && req.method === 'POST') {
     return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
   }
   if (url === '/api/create-order' && req.method === 'POST') {
