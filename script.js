@@ -1,6 +1,3 @@
-Haan, main poora `script.js` code de raha hoon. Neeche copy karke apne `script.js` file mein save karein:
-
-```javascript
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -242,42 +239,210 @@ const SEED_SERVICES = [
  icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
  cat: 'pan', placement: 'main', serverLabel: 'PAN Email Update', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Fast',
  isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_email_update.php',
- desc: 'PAN mein email update karein',
+ desc: 'PAN mein email ID update karein',
  fields: [
  { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
- { label: 'New Email', param: 'new_email', type: 'text', placeholder: '<EMAIL>', req: true }
+ { label: 'New Email', param: 'new_email', type: 'text', placeholder: 'Enter New Email', req: true }
  ],
- instructions: ['Naya email sahi dalein.', 'Reject hone par paisa wallet me auto-refund hoga.']
+ instructions: ['Naya email ID sahi dalein.', 'Reject hone par paisa wallet me auto-refund hoga.']
  },
  {
- id: 'SRV0028', name: 'PAN Gender Change', price: 90, discount: 0, commission: 0,
+ id: 'SRV0028', name: 'PAN Signature Update', price: 40, discount: 0, commission: 0,
  icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
- cat: 'pan', placement: 'main', serverLabel: 'PAN Gender Change', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Fast',
- isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_gender_change.php',
- desc: 'PAN mein gender change karein',
- fields: [
- { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
- { label: 'New Gender', param: 'new_gender', type: 'dropdown', opts: 'Male,Female,Other', req: true },
- { label: 'Mobile Number', param: 'mobile', type: 'text', placeholder: 'Enter Mobile Number', req: true }
- ],
- instructions: ['Naya gender sahi chunein.', 'Reject hone par paisa wallet me auto-refund hoga.']
- },
- {
- id: 'SRV0029', name: 'PAN Signature Update', price: 80, discount: 0, commission: 0,
- icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
- cat: 'pan', placement: 'main', serverLabel: 'PAN Signature Update', badge: 'API LIVE', sortOrder: 29, deliveryTime: 'Fast',
+ cat: 'pan', placement: 'main', serverLabel: 'PAN Signature Update', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Fast',
  isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_signature_update.php',
  desc: 'PAN mein signature update karein',
  fields: [
  { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
- { label: 'Signature Image', param: 'signature', type: 'file', req: true },
- { label: 'Mobile Number', param: 'mobile', type: 'text', placeholder: 'Enter Mobile Number', req: true }
+ { label: 'Signature Photo', param: 'signature', type: 'file', placeholder: 'Signature ki photo upload karein', req: true }
  ],
- instructions: ['Signature ki photo upload karein.', 'Reject hone par paisa wallet me auto-refund hoga.']
- },
- {
- id: 'SRV0030', name: 'PAN Photo Update', price: 80, discount: 0, commission: 0,
- icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
- cat: 'pan', placement: 'main', serverLabel: 'PAN Photo Update', badge: 'API LIVE', sortOrder: 30, deliveryTime: 'Fast',
- isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_photo_update.php',
- desc: 'PAN mein photo update kare
+ instructions: ['Signature ki saaf photo upload karein.', 'Reject hone par paisa wallet me auto-refund hoga.']
+ }
+];
+
+let services = JSON.parse(JSON.stringify(SEED_SERVICES));
+let currentUser = null;
+let currentCategory = null;
+let currentService = null;
+
+function showPage(pageId) {
+ document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+ const page = $(`#${pageId}`);
+ if (page) page.classList.remove('hidden');
+}
+
+function showToast(msg, type = 'info') {
+ const t = $('#toast');
+ if (!t) return;
+ t.textContent = msg;
+ t.className = 'toast show ' + type;
+ setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function formatMoney(n) {
+ return '₹' + Number(n || 0).toLocaleString('en-IN');
+}
+
+function loadServices() {
+ const grid = $('#servicesGrid');
+ if (!grid) return;
+ grid.innerHTML = '';
+ const list = services.filter(s => s.placement === 'main')
+ .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+ list.forEach(svc => {
+ const card = document.createElement('div');
+ card.className = 'service-card';
+ card.innerHTML = `
+ <div class="card-icon">${svc.icon}</div>
+ <div class="card-info">
+ <div class="card-title">${esc(svc.name)}</div>
+ <div class="card-price">${formatMoney(svc.price)}</div>
+ <div class="card-badge">${esc(svc.badge || '')}</div>
+ </div>
+ <button class="order-btn" onclick="openService('${esc(svc.id)}')">Order</button>
+ `;
+ grid.appendChild(card);
+ });
+}
+
+function openService(id) {
+ currentService = services.find(s => s.id === id);
+ if (!currentService) return;
+ const panel = $('#servicePanel');
+ const fields = $('#serviceFields');
+ if (!panel || !fields) return;
+ fields.innerHTML = '';
+ currentService.fields.forEach(f => {
+ let inputHtml = '';
+ if (f.type === 'dropdown') {
+ const opts = f.opts.split(',');
+ inputHtml = `<select class="form-input" data-param="${esc(f.param)}">
+ <option value="">${esc(f.label)} chuniye</option>
+ ${opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}
+ </select>`;
+ } else if (f.type === 'file') {
+ inputHtml = `<input type="file" class="form-input" data-param="${esc(f.param)}" accept="image/*,application/pdf">`;
+ } else {
+ inputHtml = `<input type="${f.type}" class="form-input" data-param="${esc(f.param)}" placeholder="${esc(f.placeholder || '')}">`;
+ }
+ fields.innerHTML += `
+ <div class="field-row">
+ <label>${esc(f.label)}${f.req ? ' *' : ''}</label>
+ ${inputHtml}
+ </div>
+ `;
+ });
+ $('#serviceTitle').textContent = esc(currentService.name);
+ $('#servicePrice').textContent = formatMoney(currentService.price);
+ $('#serviceDesc').textContent = esc(currentService.desc || '');
+ panel.classList.remove('hidden');
+}
+
+function closeService() {
+ $('#servicePanel').classList.add('hidden');
+ currentService = null;
+}
+
+async function placeOrder() {
+ if (!currentService) return showToast('Service select nahi hua', 'error');
+ if (!currentUser) return showToast('Pehle login karein', 'error');
+ const formData = {};
+ let missing = [];
+ currentService.fields.forEach(f => {
+ const el = $(`[data-param="${esc(f.param)}"]`);
+ if (!el) return;
+ let val = el.type === 'file' ? (el.files[0] || null) : el.value.trim();
+ if (f.req && !val) missing.push(f.label);
+ formData[f.param] = val;
+ });
+ if (missing.length) {
+ return showToast('Pura karein: ' + missing.join(', '), 'error');
+ }
+ try {
+ const res = await fetch('/api/order', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ serviceId: currentService.id, fields: formData })
+ });
+ const data = await res.json();
+ if (data.ok) {
+ showToast('Order place ho gaya!', 'success');
+ closeService();
+ } else {
+ showToast(data.error || 'Order fail hua', 'error');
+ }
+ } catch (e) {
+ showToast('Server se connect nahi ho paaya', 'error');
+ }
+}
+
+async function handleLogin(e) {
+ e.preventDefault();
+ const mobile = $('#loginMobile').value.trim();
+ const password = $('#loginPassword').value;
+ if (!mobile || !password) return showToast('Mobile aur password dono dalein', 'error');
+ try {
+ const res = await fetch('/api/login', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ mobile, password })
+ });
+ const data = await res.json();
+ if (data.ok && data.user) {
+ currentUser = data.user;
+ $('#userName').textContent = esc(currentUser.name || currentUser.mobile);
+ $('#walletBalance').textContent = formatMoney(currentUser.wallet || 0);
+ showPage('dashboard');
+ loadServices();
+ showToast('Login successful', 'success');
+ } else {
+ showToast(data.error || 'Login fail hua', 'error');
+ }
+ } catch (err) {
+ showToast('Server se connect nahi ho paaya', 'error');
+ }
+}
+
+async function handleRegister(e) {
+ e.preventDefault();
+ const name = $('#regName').value.trim();
+ const mobile = $('#regMobile').value.trim();
+ const password = $('#regPassword').value;
+ if (!name || !mobile || !password) return showToast('Sabhi field bharein', 'error');
+ try {
+ const res = await fetch('/api/register', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ name, mobile, password })
+ });
+ const data = await res.json();
+ if (data.ok) {
+ showToast('Register ho gaye, ab login karein', 'success');
+ showPage('login');
+ } else {
+ showToast(data.error || 'Register fail hua', 'error');
+ }
+ } catch (err) {
+ showToast('Server se connect nahi ho paaya', 'error');
+ }
+}
+
+function logout() {
+ currentUser = null;
+ showPage('login');
+ $('#loginMobile').value = '';
+ $('#loginPassword').value = '';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+ const loginForm = $('#loginForm');
+ const regForm = $('#regForm');
+ const placeBtn = $('#placeOrderBtn');
+ const closeBtn = $('#closeServicePanel');
+ if (loginForm) loginForm.addEventListener('submit', handleLogin);
+ if (regForm) regForm.addEventListener('submit', handleRegister);
+ if (placeBtn) placeBtn.addEventListener('click', placeOrder);
+ if (closeBtn) closeBtn.addEventListener('click', closeService);
+ window.openService = openService;
+ window.closeService = closeService;
+});
