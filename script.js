@@ -420,22 +420,12 @@ function authView() {
             <input id="u_name" placeholder="9279871975">
             <label>Password</label>
             <input id="u_pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')custLogin()">
-            <div class="captcha-3d-box">
-              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
-              <input id="u_cap" inputmode="numeric" placeholder="Enter Answer">
-              <button class="btn s dark" onclick="newCap();render()">↻</button>
-            </div>
             <button class="login-submit-v4" onclick="custLogin()">➔ Login Karein</button>
           ` : `
             <label>Full Name</label><input id="reg_n" placeholder="Poora Naam">
             <label>Mobile</label><input id="reg_m" placeholder="10-digit mobile">
             <label>Username</label><input id="reg_u" placeholder="Username">
             <label>Password (min 8)</label><input id="reg_p" type="password" placeholder="Password">
-            <div class="captcha-3d-box">
-              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
-              <input id="u_cap" inputmode="numeric" placeholder="Enter Answer">
-              <button class="btn s dark" onclick="newCap();render()">↻</button>
-            </div>
             <button class="login-submit-v4" style="background:linear-gradient(135deg,#16a34a,#15803d)" onclick="custReg()">+ Naya Account Banayein</button>
           `}
           <div class="login-gateway-v4">
@@ -454,8 +444,6 @@ function secretDeskView() {
 }
 
 async function custLogin() {
-  const capEl = $('#u_cap');
-  if (!capEl || +capEl.value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
   const u = ($('#u_name').value || '').trim();
   const h = await hash($('#u_pass').value || '');
   if (!D.users.length) {
@@ -478,7 +466,6 @@ async function custLogin() {
 }
 
 async function custReg() {
-  if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
   await syncRemote(false);
   const n = $('#reg_n').value.trim(), m = $('#reg_m').value.trim(), u = $('#reg_u').value.trim(), p = $('#reg_p').value;
   if (!n || !m || !u || p.length < 8) return toast('Sabhi field bharein');
@@ -1593,18 +1580,59 @@ function walletView() {
 
 async function startRazorpayPayment() {
   const amt = Math.round(Number($('#rzp_amt').value || 0));
-  if (amt < 1) return toast('Amount dalein');
-  const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt }) });
-  const order = await res.json();
-  if (!res.ok) return toast(order.error || 'Error');
-  new Razorpay({
-    key: order.keyId, amount: order.amount, currency: 'INR', name: D.settings.title, order_id: order.orderId,
-    handler: async resp => {
-      const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id, amount: amt }) });
-      const vj = await vr.json();
-      if (vr.ok && vj.ok) { await syncRemote(false); toast('Added!'); render(); }
+  if (amt < 1) return toast('Sahi amount dalein (min ₹1)');
+  if (typeof Razorpay === 'undefined') return toast('Razorpay SDK load nahi hua — internet check karke page reload karein');
+  try {
+    const res = await fetch('/api/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: amt, uid: me ? me.id : '' })
+    });
+    const order = await res.json().catch(() => ({}));
+    if (!res.ok || !order.orderId || !order.keyId) {
+      return toast(order.error || 'Payment order create nahi hua');
     }
-  }).open();
+    const rzpObj = new Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: 'INR',
+      name: (D.settings && D.settings.title) || 'FAST PRINT PORTAL',
+      order_id: order.orderId,
+      prefill: {
+        name: (me && me.name) || '',
+        contact: (me && me.mobile) || ''
+      },
+      handler: async resp => {
+        try {
+          const vr = await fetch('/api/verify-payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...resp, uid: me.id, amount: amt })
+          });
+          const vj = await vr.json().catch(() => ({}));
+          if (vr.ok && vj.ok) {
+            const u = D.users.find(x => x.id === me.id);
+            if (u) u.wallet = Number(vj.wallet ?? (Number(u.wallet || 0) + amt));
+            me.wallet = u ? u.wallet : Number(me.wallet || 0) + amt;
+            try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
+            await syncRemote(false);
+            toast(`₹${amt} wallet me add ho gaya!`);
+            render();
+          } else {
+            toast(vj.error || 'Payment verify failed');
+          }
+        } catch (err) {
+          toast('Verify error: ' + (err && err.message || 'Network issue'));
+        }
+      }
+    });
+    rzpObj.on('payment.failed', resp => {
+      toast((resp && resp.error && resp.error.description) || 'Payment failed');
+    });
+    rzpObj.open();
+  } catch (e) {
+    toast('Razorpay error: ' + (e && e.message || 'Server error'));
+  }
 }
 
 function ordersTable(list) {
