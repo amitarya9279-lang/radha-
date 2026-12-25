@@ -1,226 +1,241 @@
-const express = require('express');
-const bodyParser = require('body-parser');
-const path = require('path');
+const http = require('http');
+const https = require('https');
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
-const cors = require('cors');
 
-const app = express();
+let Razorpay = null;
+try { Razorpay = require('razorpay'); } catch (e) {}
+
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+const FILE = path.join(DATA_DIR, 'data.json');
+const MAX_BODY = 100 * 1024 * 1024;
 
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(cors());
-app.use(express.static(path.join(__dirname)));
+const RZP_KEY_ID = (process.env.RZP_KEY_ID || '').trim();
+const RZP_KEY_SECRET = (process.env.RZP_KEY_SECRET || '').trim();
+const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
+  ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
+  : null;
 
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const WALLETS_FILE = path.join(DATA_DIR, 'wallets.json');
-const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
-const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
+const QUIZZELLA_API_KEY = (process.env.QUIZZELLA_API_KEY || '').trim();
+const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.org').trim().replace(/\/+$/, '');
 
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+const TG_BOT_TOKEN = (process.env.TG_BOT_TOKEN || '').trim();
+const TG_CHAT_ID = (process.env.TG_CHAT_ID || '').trim();
 
-function initFile(file, defaultVal) {
-  if (!fs.existsSync(file)) {
-    fs.writeFileSync(file, JSON.stringify(defaultVal, null, 2));
+function sendTelegramAlert(text, cb) {
+  const token = TG_BOT_TOKEN || (state && state.settings && String(state.settings.tgBotToken || '').trim()) || '';
+  const chatId = TG_CHAT_ID || (state && state.settings && String(state.settings.tgChatId || '').trim()) || '';
+  if (!token || !chatId) {
+    if (cb) cb({ ok: false, error: 'Telegram Bot Token / Chat ID set nahi hai' });
+    return;
   }
-  return JSON.parse(fs.readFileSync(file, 'utf-8'));
-}
-
-let users = initFile(USERS_FILE, []);
-let wallets = initFile(WALLETS_FILE, {});
-let orders = initFile(ORDERS_FILE, []);
-let admin = initFile(ADMIN_FILE, {
-  username: 'admin',
-  password: 'admin123',
-  wallet: 0
-});
-
-function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); }
-function saveWallets() { fs.writeFileSync(WALLETS_FILE, JSON.stringify(wallets, null, 2)); }
-function saveOrders() { fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2)); }
-function saveAdmin() { fs.writeFileSync(ADMIN_FILE, JSON.stringify(admin, null, 2)); }
-
-function ensureWallet(userId) {
-  if (!wallets[userId]) wallets[userId] = { balance: 0, history: [] };
-  return wallets[userId];
-}
-
-function addWalletHistory(userId, type, amount, note, orderId = null) {
-  const w = ensureWallet(userId);
-  w.history.push({
-    id: crypto.randomBytes(8).toString('hex'),
-    type, amount, note, orderId,
-    date: new Date().toISOString()
+  const body = JSON.stringify({ chat_id: chatId, text: String(text || '').slice(0, 3800), parse_mode: 'HTML' });
+  const req = https.request({
+    hostname: 'api.telegram.org',
+    path: `/bot${token}/sendMessage`,
+    method: 'POST',
+    timeout: 10000,
+    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+  }, r => {
+    const chunks = [];
+    r.on('data', c => chunks.push(c));
+    r.on('end', () => {
+      if (cb) cb({ ok: r.statusCode >= 200 && r.statusCode < 300 });
+    });
   });
-  saveWallets();
+  req.on('error', () => { if (cb) cb({ ok: false }); });
+  req.write(body);
+  req.end();
 }
 
-// AUTH
-app.post('/api/register', (req, res) => {
-  const { name, mobile, email, password } = req.body || {};
-  if (!name || !mobile || !password) {
-    return res.status(400).json({ success: false, message: 'Name, mobile aur password zaroori hain' });
-  }
-  if (users.find(u => u.mobile === mobile)) {
-    return res.status(400).json({ success: false, message: 'Mobile number pehle se register hai' });
-  }
-  const user = {
-    id: crypto.randomBytes(12).toString('hex'),
-    name, mobile, email: email || '',
-    password,
-    role: 'customer',
-    createdAt: new Date().toISOString()
-  };
-  users.push(user);
-  saveUsers();
-  ensureWallet(user.id);
-  saveWallets();
-  res.json({ success: true, user: { id: user.id, name: user.name, mobile: user.mobile, role: user.role } });
-});
 
-app.post('/api/login', (req, res) => {
-  const { mobile, password, role } = req.body || {};
-  if (!mobile || !password) {
-    return res.status(400).json({ success: false, message: 'Mobile aur password zaroori hain' });
-  }
+let state = {
+  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [], notifications: [], walletTxns: [],
+  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
+  settings: { title: 'FAST PRINT PORTAL', notice: 'Welcome to Fast Print Portal' }
+};
+let rev = 1;
 
-  if (role === 'admin' || mobile === admin.username) {
-    if (password === admin.password) {
-      return res.json({ success: true, role: 'admin', admin: { username: admin.username, wallet: admin.wallet } });
+try {
+  if (fs.existsSync(FILE)) {
+    const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    state = Object.assign(state, j.data || j);
+    rev = j.rev || 1;
+  }
+} catch (e) {}
+
+function persist() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ rev, data: state }));
+    fs.renameSync(tmp, FILE);
+  } catch (e) {}
+}
+
+function forwardQuizella(endpoint, payload, cb) {
+  const effectiveKey = QUIZZELLA_API_KEY || (state && state.settings && String(state.settings.quizellaApiKey || '').trim()) || '';
+  if (!effectiveKey) {
+    return cb({ ok: false, status: 500, error: 'Quizella API Key set nahi hai (Env ya Admin Settings me dalein)' });
+  }
+  let rawEp = String(endpoint || '').trim();
+  if (/^https?:\/\//i.test(rawEp)) {
+    try { rawEp = new URL(rawEp).pathname; } catch (e) {}
+  }
+  const cleanEp = rawEp.startsWith('/') ? rawEp : '/' + rawEp;
+  if (!cleanEp || cleanEp === '/') {
+    return cb({ ok: false, status: 400, error: 'Invalid endpoint' });
+  }
+  let targetUrl;
+  try { targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp); }
+  catch (e) { return cb({ ok: false, status: 400, error: 'Invalid endpoint' }); }
+
+  if (payload && typeof payload === 'object') {
+    Object.entries(payload).forEach(([k, v]) => {
+      if (v === undefined || v === null) return;
+      const s = String(v).trim();
+      if (!s || s.startsWith('data:')) return;
+      targetUrl.searchParams.set(k, s);
+    });
+  }
+  targetUrl.searchParams.set('api_key', effectiveKey);
+
+  const lib = targetUrl.protocol === 'https:' ? https : http;
+  const req = lib.request({
+    hostname: targetUrl.hostname,
+    port: targetUrl.port || (targetUrl.protocol === 'https:' ? 443 : 80),
+    path: targetUrl.pathname + targetUrl.search,
+    method: 'GET',
+    timeout: 25000,
+    headers: { 'X-API-Key': effectiveKey }
+  }, apiRes => {
+    const chunks = [];
+    apiRes.on('data', c => chunks.push(c));
+    apiRes.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
+      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 &&
+        parsed && (parsed.ok === true || parsed.status === true) && !parsed.error;
+      cb({
+        ok,
+        status: ok ? 200 : (apiRes.statusCode >= 400 ? apiRes.statusCode : 400),
+        data: parsed,
+        error: ok ? null : ((parsed && (parsed.message || parsed.error)) || 'API failed')
+      });
+    });
+  });
+  req.on('timeout', () => { req.destroy(); cb({ ok: false, status: 504, error: 'Quizella API timeout' }); });
+  req.on('error', err => cb({ ok: false, status: 502, error: err.message || 'Connection error' }));
+  req.end();
+}
+
+const send = (res, code, obj) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+};
+
+function readBody(req, res, cb) {
+  let size = 0; const chunks = []; let aborted = false;
+  req.on('data', c => {
+    if (aborted) return;
+    size += c.length;
+    if (size > MAX_BODY) {
+      aborted = true;
+      send(res, 413, { error: 'Payload too large (photo size kam karein)' });
+      return req.destroy();
     }
-    return res.status(401).json({ success: false, message: 'Admin password galat hai' });
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    if (aborted) return;
+    try { cb(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
+    catch (e) { send(res, 400, { error: 'Invalid JSON' }); }
+  });
+}
+
+http.createServer((req, res) => {
+  const url = (req.url || '/').split('?')[0];
+  if (url === '/api/rev' && req.method === 'GET') {
+    const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady });
   }
-
-  const user = users.find(u => u.mobile === mobile && u.password === password);
-  if (!user) {
-    return res.status(401).json({ success: false, message: 'Mobile ya password galat hai' });
+  if (url === '/api/state' && req.method === 'GET') {
+    const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
+    return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady, data: state });
   }
-  res.json({ success: true, role: 'customer', user: { id: user.id, name: user.name, mobile: user.mobile, role: user.role } });
-});
-
-// WALLET
-app.get('/api/wallet/:userId', (req, res) => {
-  const w = ensureWallet(req.params.userId);
-  res.json({ success: true, balance: w.balance, history: w.history });
-});
-
-app.post('/api/wallet/add', (req, res) => {
-  const { userId, amount } = req.body || {};
-  if (!userId || !amount || amount <= 0) {
-    return res.status(400).json({ success: false, message: 'Valid amount zaroori hai' });
+  if (url === '/api/telegram-alert' && req.method === 'POST') {
+    return readBody(req, res, j => sendTelegramAlert(j.text || '', r => send(res, 200, r)));
   }
-  const w = ensureWallet(userId);
-  w.balance += Number(amount);
-  addWalletHistory(userId, 'credit', amount, 'Wallet top-up');
-  saveWallets();
-  res.json({ success: true, balance: w.balance });
-});
-
-// SERVICES
-app.get('/api/services', (req, res) => {
-  res.json({ success: true, services: [] });
-});
-
-// ORDERS
-app.post('/api/order', (req, res) => {
-  const { userId, serviceId, serviceName, price, fields, provider, apiEndpoint } = req.body || {};
-  if (!userId || !serviceId || !price) {
-    return res.status(400).json({ success: false, message: 'Order data incomplete hai' });
+    if (url === '/api/quizella-proxy' && req.method === 'POST') {
+    return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
   }
-
-  const w = ensureWallet(userId);
-  if (w.balance < price) {
-    return res.status(400).json({ success: false, message: 'Wallet balance kam hai. Pehle recharge karein.' });
+  if (url === '/api/create-order' && req.method === 'POST') {
+    if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
+    return readBody(req, res, async j => {
+      try {
+        const amt = Math.round(Number(j.amount || 0));
+        const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
+        send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
+      } catch (err) { send(res, 500, { error: err.message }); }
+    });
   }
-
-  w.balance -= price;
-  addWalletHistory(userId, 'debit', price, `Order: ${serviceName}`, null);
-  saveWallets();
-
-  const order = {
-    id: crypto.randomBytes(10).toString('hex'),
-    userId, serviceId, serviceName, price,
-    fields: fields || {},
-    provider, apiEndpoint,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-    adminNote: '',
-    refunded: false
-  };
-  orders.push(order);
-  saveOrders();
-
-  if (provider === 'quizella' && apiEndpoint) {
-    setTimeout(() => {
-      const success = Math.random() > 0.2;
-      const orderIdx = orders.findIndex(o => o.id === order.id);
-      if (orderIdx === -1) return;
-
-      if (success) {
-        orders[orderIdx].status = 'success';
-        admin.wallet += price;
-        saveAdmin();
-        saveOrders();
-      } else {
-        orders[orderIdx].status = 'failed';
-        w.balance += price;
-        addWalletHistory(userId, 'credit', price, `Auto-refund: ${serviceName}`, order.id);
-        order.refunded = true;
-        saveWallets();
-        saveOrders();
+  if (url === '/api/verify-payment' && req.method === 'POST') {
+    if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
+    return readBody(req, res, j => {
+      const expected = crypto.createHmac('sha256', RZP_KEY_SECRET)
+        .update(j.razorpay_order_id + '|' + j.razorpay_payment_id).digest('hex');
+      if (expected !== j.razorpay_signature) return send(res, 400, { error: 'Invalid signature' });
+      const user = (state.users || []).find(u => u.id === j.uid);
+      if (!user) return send(res, 404, { error: 'User not found' });
+      user.wallet = Number(user.wallet || 0) + Number(j.amount || 0);
+      rev++; persist();
+      send(res, 200, { ok: true, wallet: user.wallet });
+    });
+  }
+  if (url === '/api/state' && req.method === 'PUT') {
+    return readBody(req, res, body => {
+      if (!body || !body.data || typeof body.data !== 'object') {
+        return send(res, 400, { error: 'invalid data' });
       }
-    }, 2000);
+      const incoming = body.data;
+      if (!Array.isArray(incoming.users)) incoming.users = state.users || [];
+      if (!Array.isArray(incoming.services)) incoming.services = state.services || [];
+      if (!Array.isArray(incoming.orders)) incoming.orders = state.orders || [];
+      if (!Array.isArray(incoming.pays)) incoming.pays = state.pays || [];
+      if (!Array.isArray(incoming.logs)) incoming.logs = state.logs || [];
+      if (!Array.isArray(incoming.notifications)) incoming.notifications = state.notifications || [];
+      if (!Array.isArray(incoming.walletTxns)) incoming.walletTxns = state.walletTxns || [];
+      if (!incoming.seq) incoming.seq = state.seq || { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
+      if (!incoming.settings) incoming.settings = state.settings || {};
+
+      const existingOrders = Array.isArray(state.orders) ? state.orders : [];
+      const incomingOrders = Array.isArray(incoming.orders) ? incoming.orders : [];
+      const orderMap = new Map();
+      existingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
+      incomingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
+      incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
+
+      const existingUsers = Array.isArray(state.users) ? state.users : [];
+      const incomingUsers = Array.isArray(incoming.users) ? incoming.users : [];
+      const userMap = new Map();
+      existingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, u); });
+      incomingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, { ...(userMap.get(u.id) || {}), ...u }); });
+      incoming.users = Array.from(userMap.values());
+
+      state = incoming;
+      rev++;
+      persist();
+      send(res, 200, { ok: true, rev });
+    });
   }
-
-  res.json({ success: true, order, balance: w.balance });
-});
-
-app.get('/api/orders/:userId', (req, res) => {
-  const userOrders = orders.filter(o => o.userId === req.params.userId);
-  res.json({ success: true, orders: userOrders });
-});
-
-// ADMIN
-app.get('/api/admin/orders', (req, res) => {
-  res.json({ success: true, orders, adminWallet: admin.wallet });
-});
-
-app.post('/api/admin/order/:orderId/action', (req, res) => {
-  const { orderId } = req.params;
-  const { action, note } = req.body || {};
-  const orderIdx = orders.findIndex(o => o.id === orderId);
-  if (orderIdx === -1) {
-    return res.status(404).json({ success: false, message: 'Order nahi mila' });
-  }
-
-  const order = orders[orderIdx];
-
-  if (action === 'success') {
-    order.status = 'success';
-    order.adminNote = note || '';
-    admin.wallet += order.price;
-    saveAdmin();
-    saveOrders();
-    return res.json({ success: true, message: 'Order success mark kar diya', order });
-  }
-
-  if (action === 'reject') {
-    const w = ensureWallet(order.userId);
-    order.status = 'rejected';
-    order.adminNote = note || '';
-    w.balance += order.price;
-    addWalletHistory(order.userId, 'credit', order.price, `Refund: ${order.serviceName}`, order.id);
-    order.refunded = true;
-    saveWallets();
-    saveOrders();
-    return res.json({ success: true, message: 'Order reject kar diya, refund ho gaya', order });
-  }
-
-  return res.status(400).json({ success: false, message: 'Invalid action' });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+  const serve = (fp, ct) => fs.existsSync(fp)
+    ? (res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'no-cache' }), res.end(fs.readFileSync(fp)))
+    : (res.writeHead(404), res.end('Not found'));
+  if (url === '/' || url === '/index.html') return serve(path.join(__dirname, 'index.html'), 'text/html; charset=utf-8');
+  if (url === '/style.css') return serve(path.join(__dirname, 'style.css'), 'text/css; charset=utf-8');
+  if (url === '/script.js') return serve(path.join(__dirname, 'script.js'), 'application/javascript; charset=utf-8');
+  res.writeHead(404); res.end('Not found');
+}).listen(PORT, () => console.log('Fast Print Portal running on ' + PORT));
