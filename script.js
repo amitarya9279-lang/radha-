@@ -328,6 +328,73 @@ const SEED_SERVICES = [
     fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar_number', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
     instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
   }
+
+  ,{
+    id: 'SRV0040', name: 'Ration Card Details', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Ration Details', badge: 'API LIVE', sortOrder: 40, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ration_to_details.php',
+    desc: 'Ration card details — only with the cardholder’s informed consent.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder is present and has authorized this lookup', req: true }
+    ],
+    instructions: ['Use only for the cardholder or with their explicit authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0041', name: 'Ration Card PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ration PDF', badge: 'API LIVE', sortOrder: 41, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ration_to_ration_pdf.php',
+    desc: 'Generate ration card PDF for the verified cardholder.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder is present and has authorized this request', req: true }
+    ],
+    instructions: ['Use only with the cardholder’s authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0042', name: 'UP Ration to UID', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'UP Ration UID Lookup', badge: 'API LIVE', sortOrder: 42, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/up_ration_to_uid.php',
+    desc: 'Restricted identity lookup. Use only for the individual’s own record or with documented authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UP Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter UP ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the individual has explicitly authorized this identity lookup', req: true }
+    ],
+    instructions: ['Do not use to discover or collect another person’s Aadhaar/UID without lawful authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0043', name: 'UP Ration Information', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Book/3D/book_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'UP Ration Info', badge: 'API LIVE', sortOrder: 43, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/up_ration_to_info.php',
+    desc: 'UP ration card and family information for an authorized cardholder.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UP Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter UP ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder has authorized access to this family information', req: true }
+    ],
+    instructions: ['Family information is private; access only with the cardholder’s authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0044', name: 'Ayushman Card PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Health%20worker/3D/health_worker_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ayushman PDF', badge: 'API LIVE', sortOrder: 44, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ayushman_card_pdf.php',
+    desc: 'Generate an Ayushman card PDF for the beneficiary or an authorized representative.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Beneficiary ID (PMJAY / Ration / ABHA / Aadhaar ID)', param: 'id', type: 'text', placeholder: 'Enter beneficiary ID', req: true },
+      { label: 'Beneficiary Consent', type: 'dropdown', opts: 'I confirm the beneficiary has authorized this request', req: true }
+    ],
+    instructions: ['Use only for the beneficiary or with their explicit authorization.', 'API failure par wallet auto-refund hoga.']
+  }
+
 ];
 
 const HUB_TILES = [
