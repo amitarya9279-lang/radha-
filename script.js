@@ -783,6 +783,7 @@ function persistMeSession(userObj) {
   try {
     sessionStorage.setItem('pp_me', me.id);
     localStorage.setItem('pp_me', me.id);
+    localStorage.setItem('pp_me_persist', me.id);
   } catch (e) {}
 }
 
@@ -791,6 +792,7 @@ function clearMeSession() {
   try {
     sessionStorage.removeItem('pp_me');
     localStorage.removeItem('pp_me');
+    localStorage.removeItem('pp_me_persist');
   } catch (e) {}
 }
 
@@ -826,7 +828,7 @@ function adoptState(data, r) {
   if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
   ensureSeedServices();
 
-  const savedId = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me');
+  const savedId = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me') || localStorage.getItem('pp_me_persist');
   const targetId = (me && me.id) || savedId;
   if (targetId) {
     const found = D.users.find(u => u.id === targetId);
@@ -848,12 +850,26 @@ async function syncRemote(push = false) {
   try {
     if (push) {
       try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
-      const res = await fetchWithTimeout('/api/state', {
+      let res = await fetchWithTimeout('/api/state', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseRev: D.rev || 0, data: D })
-      }, 12000);
-      const j = await res.json().catch(() => ({}));
+      }, 15000);
+      let j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        // Conflict hone par latest state fetch karke 1 retry
+        const freshRes = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 6000);
+        const fresh = await freshRes.json().catch(() => ({}));
+        if (fresh && fresh.rev) {
+          D.rev = fresh.rev;
+          res = await fetchWithTimeout('/api/state', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ baseRev: D.rev, data: D })
+          }, 15000);
+          j = await res.json().catch(() => ({}));
+        }
+      }
       if (!res.ok) return false;
       if (j.rev) D.rev = j.rev;
       return true;
@@ -931,7 +947,7 @@ async function init() {
     }
   } catch (e) {}
   ensureSeedServices();
-  const sid = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me');
+  const sid = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me') || localStorage.getItem('pp_me_persist');
   if (sid) me = D.users.find(u => u.id === sid) || null;
   render();
   await syncRemote(false);
@@ -1044,18 +1060,12 @@ function secretDeskView() {
 
 async function custLogin() {
   const u = ($('#u_name').value || '').trim();
-  const h = await hash($('#u_pass').value || '');
-  if (!D.users.length) {
-    try {
-      const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
-      if (bk && bk.data && Array.isArray(bk.data.users)) D.users = bk.data.users;
-    } catch (e) {}
-  }
-  let user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
-  if (!user) {
-    await syncRemote(false);
-    user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
-  }
+  const raw = ($('#u_pass').value || '');
+  if (!u || !raw) return toast('Username/Mobile aur Password dalein');
+  const h = await hash(raw);
+
+  await syncRemote(false);
+  const user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
   if (!user) return toast('Galat login details');
   if (user.locked) return toast('Aapka account block hai. Admin se sampark karein.');
 
@@ -1070,25 +1080,31 @@ async function custReg() {
   const m = ($('#reg_m').value || '').trim();
   const u = ($('#reg_u').value || '').trim();
   const p = ($('#reg_p').value || '');
-  if (!n || !m || !u || p.length < 8) return toast('Sabhi field bharein (password min 8)');
-  if (D.users.some(x => x.u === u || x.mobile === m)) return toast('Username ya Mobile pehle se registered hai');
+  if (!n || !m || !u || p.length < 8) return toast('Sabhi field sahi se bharein (min 8 char password)');
 
   const btn = $('#reg_submit_btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating...'; }
 
+  await syncRemote(false);
+  if (D.users.some(x => x.u === u || (m && x.mobile === m))) {
+    if (btn) { btn.disabled = false; btn.textContent = '+ Naya Account Banayein'; }
+    return toast('Yeh Username ya Mobile pehle se registered hai');
+  }
   const nc = {
     id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer',
     hash: await hash(p), wallet: 0, created: now(), isOnline: false, lastSeen: Date.now()
   };
   D.users.push(nc);
-  try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
+  const ok = await syncRemote(true);
+  if (!ok) {
+    if (btn) { btn.disabled = false; btn.textContent = '+ Naya Account Banayein'; }
+    return toast('Server save fail hua — dubara try karein');
+  }
 
+  sendTgAlert(`🆕 <b>New Customer Registered</b>\nID: ${nc.id}\nName: ${nc.name}\nUser: ${nc.u}\nMobile: ${nc.mobile}\nWallet: ₹0.00\nTime: ${nc.created}`);
   activeTab = 'in';
-  toast('Account created! Ab login karein.');
+  toast('Account ban gaya! Ab Login karein');
   render();
-
-  syncRemote(true).then(ok => { if (!ok) setTimeout(() => syncRemote(true), 2000); });
-  sendTgAlert(`🆕 <b>New Customer Registered</b>\nID: ${nc.id}\nName: ${nc.name}\nUsername: ${nc.u}\nMobile: ${nc.mobile}\nWallet: ₹0.00\nTime: ${nc.created}`);
 }
 
 async function secretLogin() {
