@@ -1,6 +1,3 @@
-Neeche poora `server.js` code hai. Copy karke apne `server.js` file mein save karein:
-
-```javascript
 const express = require('express');
 const bodyParser = require('body-parser');
 const path = require('path');
@@ -219,4 +216,44 @@ app.get('/api/admin/orders', (req, res) => {
 app.post('/api/admin/order/:orderId/action', (req, res) => {
   const { orderId } = req.params;
   const { action, note } = req.body || {}; // action: 'success' | 'reject'
-  const orderIdx = orders.findIndex(o => o.id === orderId
+  const orderIdx = orders.findIndex(o => o.id === orderId);
+  if (orderIdx === -1) {
+    return res.status(404).json({ success: false, message: 'Order nahi mila' });
+  }
+
+  const order = orders[orderIdx];
+
+  if (action === 'success') {
+    order.status = 'success';
+    order.adminNote = note || 'Service success';
+    admin.wallet += order.price;
+    saveAdmin();
+    saveOrders();
+    return res.json({ success: true, message: 'Order success mark kiya gaya', order });
+  }
+
+  if (action === 'reject') {
+    // Refund customer wallet
+    const w = ensureWallet(order.userId);
+    w.balance += order.price;
+    addWalletHistory(order.userId, 'credit', order.price, `Reject refund: ${order.serviceName}`, order.id);
+    order.status = 'rejected';
+    order.adminNote = note || 'Reject kar diya gaya';
+    order.refunded = true;
+    saveWallets();
+    saveOrders();
+    return res.json({ success: true, message: 'Order reject kiya gaya aur paisa wapas wallet mein', order });
+  }
+
+  return res.status(400).json({ success: false, message: 'Invalid action' });
+});
+
+app.get('/api/admin/wallet', (req, res) => {
+  res.json({ success: true, wallet: admin.wallet });
+});
+
+// ==================== START SERVER ====================
+
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});
