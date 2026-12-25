@@ -1,592 +1,386 @@
 'use strict';
-const http = require('http');
-const https = require('https');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const zlib = require('zlib');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rs = n => '₹' + Number(n || 0).toFixed(2);
+const CATS = { all: 'Sabhi', pan: 'PAN', vehicle: 'Vehicle', voter: 'Voter', farmer: 'Farmer / Shram', health: 'Health', bank: 'Banking', postal: 'Postal', print: 'Print', photo: 'Photo', pdf: 'PDF', form: 'Forms' };
+const icon = n => /^https:\/\//.test(n || '') ? n : `https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/${encodeURIComponent(n || 'Memo')}/3D/${String(n || 'Memo').toLowerCase().replace(/ /g, '_')}_3d.png`;
+const img = s => `<span class="ico"><img src="${esc(icon(s.icon))}" alt="" loading="lazy"></span>`;
 
-const env = (k, d = '') => String(process.env[k] || d).trim();
-const PORT = env('PORT', '3000');
-const DATA_DIR = env('DATA_DIR', __dirname);
-const FILE = path.join(DATA_DIR, 'data.json');
-const UPLOADS = path.join(DATA_DIR, 'uploads');
-const RZP_ID = env('RZP_KEY_ID'), RZP_SECRET = env('RZP_KEY_SECRET'), RZP_HOOK = env('RZP_WEBHOOK_SECRET');
-const RZP_BASE = env('RZP_BASE', 'https://api.razorpay.com');
-const QKEY = env('QUIZZELLA_API_KEY') || env('QUIZELLA_API_KEY');
-const QBASE = env('QUIZZELLA_BASE_URL', 'https://quizella.org').replace(/\/+$/, '');
-const IFSC_BASE = env('IFSC_BASE', 'https://ifsc.razorpay.com');
-const PIN_BASE = env('PINCODE_BASE', 'https://api.postalpincode.in');
-const MAX_BODY = 25 * 1024 * 1024;
-const MAX_FILE = 5 * 1024 * 1024;
-const SESSION_MS = 7 * 24 * 3600 * 1000;
+let D = null, tab = 'in', cat = 'all', query = '', oFilter = 'All', dirty = false, busy = false, reqId = '';
 
-/* ---------- API services: sirf yahi do kind chalte hain ---------- */
-const API_KINDS = {
-  ifsc: { label: 'IFSC Code', param: 'ifsc', re: /^[A-Z]{4}0[A-Z0-9]{6}$/, hint: 'SBIN0000001', free: v => `${IFSC_BASE}/${v}` },
-  pincode: { label: 'Pincode', param: 'pincode', re: /^[1-9][0-9]{5}$/, hint: '800001', free: v => `${PIN_BASE}/pincode/${v}` }
+function toast(m, bad) {
+  const t = $('#toast');
+  t.textContent = m; t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 3500);
+}
+async function api(path, body) {
+  const res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const j = await res.json().catch(() => ({ error: 'Server se jawab nahi aaya' }));
+  if (!res.ok) {
+    if (res.status === 401 && path !== 'login') { D = { me: null, settings: D.settings }; render(); }
+    throw new Error(j.error || 'Error');
+  }
+  return j;
+}
+async function act(path, body, okMsg) {
+  if (busy) return null;
+  busy = true; document.body.classList.add('busy');
+  try {
+    const j = await api(path, body);
+    if (j.me) D = j;
+    if (okMsg) toast(okMsg);
+    return j;
+  } catch (e) { toast(e.message, true); return null; }
+  finally { busy = false; document.body.classList.remove('busy'); }
+}
+
+/* route URL me rehta hai, isliye refresh par wahi page khulta hai */
+const route = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+const go = h => { if (location.hash === h) render(); else location.hash = h; };
+window.addEventListener('hashchange', () => { dirty = false; reqId = ''; closeModal(); render(); window.scrollTo(0, 0); });
+
+const NAV = {
+  customer: [['home', '🏠', 'Home'], ['orders', '📋', 'Orders'], ['wallet', '💳', 'Wallet'], ['support', '💬', 'Help'], ['profile', '👤', 'Profile']],
+  staff: [['queue', '📦', 'Queue'], ['support', '💬', 'Help'], ['profile', '👤', 'Profile']],
+  admin: [['admin', '📊', 'Desk'], ['queue', '📦', 'Queue'], ['services', '🧩', 'Services'], ['users', '👥', 'Users'], ['money', '💰', 'Money'], ['support', '💬', 'Help'], ['settings', '⚙️', 'Settings']]
 };
 
-const F = (label, type = 'text', req = true, extra = {}) => ({ label, type, req, ...extra });
-const man = (id, name, price, cat, icon, desc, fields) => ({ id, name, price, cat, icon, desc, fields, isApi: false, on: true });
-const BASE_FIELDS = [F('Poora Naam'), F('Mobile Number', 'tel')];
-const SEED = [
-  { id: 'API_IFSC', name: 'IFSC Verification', price: 1, cat: 'bank', icon: 'Bank', desc: 'IFSC code se bank aur branch ki jankari turant', isApi: true, kind: 'ifsc', endpoint: '', on: true, fields: [] },
-  { id: 'API_PIN', name: 'Pincode Verification', price: 1, cat: 'postal', icon: 'Postbox', desc: 'Pincode se post office, zila aur rajya turant', isApi: true, kind: 'pincode', endpoint: '', on: true, fields: [] },
-  man('SRV0011', 'PAN Apply / Correction', 150, 'pan', 'Credit card', 'Naya PAN ya correction (Form 49A)', [...BASE_FIELDS, F('Email ID', 'email'), F('Application Type', 'dropdown', true, { opts: 'Naya PAN,Correction / Reprint' }), F('Photo', 'file'), F('Signature', 'file'), F('Address Proof', 'file')]),
-  man('MAN_LL', 'Learner Licence Apply Help', 60, 'vehicle', 'Automobile', 'LL application aur test slot booking. Test applicant khud dega.', [...BASE_FIELDS, F('Date of Birth', 'date'), F('Vehicle Class', 'dropdown', true, { opts: 'Bike,Car,Bike + Car' }), F('Photo', 'file'), F('Age / Address Proof', 'file')]),
-  man('MAN_DL', 'DL / RC Online Application', 100, 'vehicle', 'Oncoming automobile', 'Renewal, address change, duplicate', [...BASE_FIELDS, F('Kaam', 'dropdown', true, { opts: 'DL Renewal,DL Duplicate,Address Change,RC Transfer' }), F('DL / RC Number'), F('Document', 'file')]),
-  man('MAN_VOTER', 'Voter ID Apply / Correction', 40, 'voter', 'Ballot box with ballot', 'Naya voter card ya sudhar', [...BASE_FIELDS, F('Kaam', 'dropdown', true, { opts: 'Naya Card,Correction,Address Change' }), F('Photo', 'file'), F('Address Proof', 'file')]),
-  man('MAN_AYUSH', 'Ayushman Card Apply Help', 30, 'health', 'Hospital', 'PM-JAY eligibility aur application', [...BASE_FIELDS, F('Zila'), F('Ration Card Copy', 'file')]),
-  man('MAN_ESHRAM', 'e-Shram Registration / Update', 30, 'farmer', 'Hammer and wrench', 'Applicant ki maujoodgi aur OTP ke saath', [...BASE_FIELDS, F('Kaam', 'dropdown', true, { opts: 'Naya Registration,Update' })]),
-  man('MAN_KISAN', 'PM-Kisan / Farmer Registry', 40, 'farmer', 'Tractor', 'Registration aur status sahayata', [...BASE_FIELDS, F('Gaon / Zila'), F('Jameen ki Raseed', 'file')]),
-  man('MAN_CERT', 'Income / Residence Certificate', 50, 'form', 'Scroll', 'Praman patra ke liye online aavedan', [...BASE_FIELDS, F('Certificate', 'dropdown', true, { opts: 'Income,Residence,Other' }), F('Poora Pata'), F('Document', 'file')]),
-  man('MAN_PRINT', 'Document Print', 10, 'print', 'Printer', 'File bhejiye, print taiyar milega', [...BASE_FIELDS, F('File', 'file'), F('Color', 'dropdown', true, { opts: 'Black & White,Color' }), F('Copies', 'number')]),
-  man('MAN_PHOTO', 'Passport Size Photo', 30, 'photo', 'Camera', 'Background saaf karke passport photo sheet', [...BASE_FIELDS, F('Photo', 'file')]),
-  man('MAN_PDF', 'PDF Banaye / Convert', 20, 'pdf', 'Page facing up', 'Photo se PDF, size kam karna', [...BASE_FIELDS, F('File 1', 'file'), F('File 2', 'file', false), F('Kya karna hai')]),
-  man('MAN_FORM', 'Online Form Fill-up', 50, 'form', 'Memo', 'Exam, scholarship, job form', [...BASE_FIELDS, F('Form ka naam'), F('Document', 'file'), F('Message', 'text', false)])
-];
-/* Purani services jo kisi vyakti ka data nikalti thi (ya exam karwati thi) - band */
-const RETIRED = new Set(['SRV0009', 'SRV0010', 'SRV0012', 'SRV0013', 'SRV0014', 'SRV0015', 'SRV0021', 'SRV0022', 'SRV0023', 'SRV0024', 'SRV0025', 'SRV0026', 'SRV0027', 'SRV0028']);
-
-/* ---------- storage ---------- */
-let db = { users: [], services: [], orders: [], pays: [], complaints: [], logs: [], notifications: [], walletTxns: [], sessions: {}, files: {}, settings: {}, seq: {} };
-let ver = Date.now();
-const now = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-const rid = (n = 16) => crypto.randomBytes(n).toString('hex');
-const money = n => Math.round(Number(n || 0) * 100) / 100;
-
-function persist() {
-  ver++;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(FILE + '.tmp', JSON.stringify({ data: db }));
-  fs.renameSync(FILE + '.tmp', FILE);
-}
-function nextId(prefix, list) {
-  const max = list.reduce((m, x) => { const r = String(x.id || '').match(new RegExp('^' + prefix + '(\\d+)$')); return r ? Math.max(m, +r[1]) : m; }, 0);
-  const n = Math.max(max + 1, db.seq[prefix] || 1);
-  db.seq[prefix] = n + 1;
-  return prefix + String(n).padStart(prefix === 'ORD' ? 6 : 4, '0');
-}
-function sniff(buf) {
-  if (buf.slice(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return ['jpg', 'image/jpeg'];
-  if (buf.slice(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return ['png', 'image/png'];
-  if (buf.slice(0, 5).toString() === '%PDF-') return ['pdf', 'application/pdf'];
-  return null;
-}
-function saveFile(dataUrl, name, owner) {
-  const m = /^data:[^;,]*;base64,(.+)$/s.exec(String(dataUrl || ''));
-  if (!m) throw new Error('File sahi nahi hai');
-  const buf = Buffer.from(m[1], 'base64');
-  const kind = sniff(buf);
-  if (!kind) throw new Error('Sirf JPG, PNG ya PDF file chalegi');
-  if (buf.length > MAX_FILE) throw new Error('File 5MB se chhoti honi chahiye');
-  const id = rid();
-  fs.mkdirSync(UPLOADS, { recursive: true });
-  fs.writeFileSync(path.join(UPLOADS, id), buf);
-  const base = String(name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w\- ]+/g, '_').slice(0, 60) || 'file';
-  db.files[id] = { owner, mime: kind[1], name: `${base}.${kind[0]}` };
-  return id;
+function render() {
+  if (!D) return;
+  const S = D.settings;
+  document.title = S.title;
+  if (!D.me) { $('#root').innerHTML = authView(S); return; }
+  const nav = NAV[D.me.role];
+  const r = route();
+  let page = r[0] || nav[0][0];
+  const allowed = nav.some(n => n[0] === page) || (D.me.role === 'customer' && page === 'service') || (D.me.role === 'admin' && page === 'home');
+  if (!allowed) page = nav[0][0];
+  const pages = { home: homeView, service: () => serviceView(r[1]), orders: ordersView, wallet: walletView, support: supportView, profile: profileView, queue: queueView, admin: adminView, services: servicesView, users: usersView, money: moneyView, settings: settingsView };
+  const pending = D.orders.filter(o => o.status === 'Pending').length;
+  $('#root').innerHTML = `
+    <header class="top">
+      <a class="brand" href="#/${nav[0][0]}">${S.logoUrl ? `<img src="${esc(S.logoUrl)}" alt="">` : '<i>🖨️</i>'}<b>${esc(S.title)}</b></a>
+      <div class="top-r">
+        ${D.me.role === 'customer' ? `<a class="chip" href="#/wallet">${rs(D.me.wallet)} <span>+</span></a>` : `<span class="chip">${esc(D.me.role.toUpperCase())}</span>`}
+        <button class="iconbtn" data-act="theme" title="Theme">🌓</button>
+        <button class="iconbtn" data-act="logout" title="Logout">⏻</button>
+      </div>
+    </header>
+    ${S.notice ? `<div class="notice">📢 ${esc(S.notice)}</div>` : ''}
+    <div class="layout">
+      <nav class="nav">${nav.map(([id, ic, label]) => `<a href="#/${id}" class="${page === id ? 'on' : ''}"><i>${ic}</i><span>${label}</span>${id === 'queue' && pending ? `<em>${pending}</em>` : ''}</a>`).join('')}
+        ${D.me.role === 'admin' ? `<a href="#/home" class="${page === 'home' ? 'on' : ''}"><i>👁️</i><span>Preview</span></a>` : ''}</nav>
+      <main>${pages[page]()}</main>
+    </div>`;
 }
 
-/* ---------- passwords ---------- */
-const scrypt = (p, salt = rid(8)) => `s2:${salt}:${crypto.scryptSync(String(p), salt, 32).toString('hex')}`;
-function checkPass(p, stored) {
-  const s = String(stored || '');
-  if (s.startsWith('s2:')) return safeEq(scrypt(p, s.split(':')[1]), s);
-  return safeEq(crypto.createHash('sha256').update('pp:' + p).digest('hex'), s) || safeEq('pp:' + p, s);
-}
-function safeEq(a, b) {
-  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
+function authView(S) {
+  return `<div class="auth">
+    <section class="auth-art"><i>🖨️</i><h1>${esc(S.title)}</h1><p>${esc(S.notice)}</p>
+      <ul><li>⚡ Turant API result</li><li>🧾 Slip seedha aapke account me</li><li>↩️ Reject par paisa wapas</li></ul></section>
+    <section class="auth-card">
+      <div class="tabs"><button data-act="tab" data-v="in" class="${tab === 'in' ? 'on' : ''}">Login</button><button data-act="tab" data-v="up" class="${tab === 'up' ? 'on' : ''}">Naya Account</button></div>
+      ${tab === 'in' ? `<form data-form="login">
+        <label>Mobile / Username<input name="user" autocomplete="username" required></label>
+        <label>Password<input name="pass" type="password" autocomplete="current-password" required></label>
+        <button class="btn big">Login karein</button></form>` : `<form data-form="register">
+        <label>Poora Naam<input name="name" required></label>
+        <label>Mobile<input name="mobile" inputmode="numeric" maxlength="10" required></label>
+        <label>Username<input name="user" autocomplete="username" required></label>
+        <label>Password (8+)<input name="pass" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn big ok">Account banayein</button></form>`}
+      ${S.waNumber ? `<p class="mut center">WhatsApp: ${esc(S.waNumber)}</p>` : ''}
+    </section></div>`;
 }
 
-/* ---------- boot + purane data ka migration ---------- */
-function boot() {
-  if (fs.existsSync(FILE)) {
-    let j;
-    try { j = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
-    catch (e) { console.error('data.json kharab hai. Data bachane ke liye server band.'); process.exit(1); }
-    const old = j.data || j;
-    if (old.schema !== 2) fs.copyFileSync(FILE, FILE + '.backup-before-v2');
-    Object.assign(db, old);
+const ticket = s => `<a class="ticket ${s.isApi ? 'api' : 'man'}" href="#/service/${esc(s.id)}">
+  ${img(s)}<div class="t-body"><b>${esc(s.name)}</b><small>${esc(s.desc || '')}</small></div>
+  <div class="t-stub"><strong>${rs(s.price)}</strong><span>${s.isApi ? '⚡ Instant' : '🧑‍💼 Staff'}</span></div></a>`;
+function serviceGrid() {
+  const list = D.services.filter(s => s.on !== false && (cat === 'all' || s.cat === cat) && s.name.toLowerCase().includes(query.toLowerCase()));
+  const block = (title, sub, items) => items.length ? `<h2>${title}<small>${sub}</small></h2><div class="grid">${items.map(ticket).join('')}</div>` : '';
+  return block('⚡ API Services', 'Result turant', list.filter(s => s.isApi)) + block('🛠️ Manual Services', 'Staff karke slip bhejega', list.filter(s => !s.isApi)) || '<div class="empty">Koi service nahi mili</div>';
+}
+function homeView() {
+  const mine = D.orders, n = st => mine.filter(o => o.status === st).length;
+  const cats = ['all', ...new Set(D.services.map(s => s.cat))];
+  return `
+    <div class="hero"><div><small>Namaste</small><h1>${esc(D.me.name)}</h1></div>
+      <div class="hero-stats"><div><b>${mine.length}</b>Orders</div><div><b>${n('Pending') + n('Processing')}</b>Chal rahe</div><div><b>${n('Completed')}</b>Success</div></div></div>
+    <input id="search" class="search" type="search" placeholder="🔍 Service dhoondhein…" value="${esc(query)}">
+    <div class="pills">${cats.map(c => `<button data-act="cat" data-v="${esc(c)}" class="${cat === c ? 'on' : ''}">${esc(CATS[c] || c)}</button>`).join('')}</div>
+    <div id="grid">${serviceGrid()}</div>
+    ${D.notifications.length ? `<div class="card"><h3>🔔 Notifications</h3>${D.notifications.slice(0, 4).map(x => `<p class="note"><b>${esc(x.title)}</b> ${esc(x.msg)} <small>${esc(x.t)}</small></p>`).join('')}</div>` : ''}`;
+}
+
+function fieldHtml(f, i) {
+  const req = f.req ? 'required' : '';
+  let c;
+  if (f.type === 'dropdown') c = `<select name="f${i}" ${req}><option value="">-- Chuniye --</option>${String(f.opts || '').split(',').map(o => o.trim()).filter(o => o && !o.startsWith('--')).map(o => `<option>${esc(o)}</option>`).join('')}</select>`;
+  else if (f.type === 'file') c = `<input name="f${i}" type="file" accept="image/jpeg,image/png,application/pdf" ${req}>`;
+  else c = `<input name="f${i}" type="${['tel', 'email', 'number', 'date'].includes(f.type) ? f.type : 'text'}" placeholder="${esc(f.placeholder || '')}" ${req}>`;
+  return `<label>${esc(f.label)}${f.req ? ' <em>*</em>' : ''}${c}</label>`;
+}
+function serviceView(id) {
+  const s = D.services.find(x => x.id === id && x.on !== false);
+  if (!s) return '<div class="empty">Service abhi uplabdh nahi hai. <a href="#/home">Home</a></div>';
+  const cust = D.me.role === 'customer', low = cust && D.me.wallet < s.price;
+  const recent = D.orders.filter(o => o.sid === s.id && o.uid === D.me.id).slice(0, 5);
+  return `
+    <a class="back" href="#/home">← Sabhi services</a>
+    <div class="card form-card ${s.isApi ? 'api' : 'man'}">
+      <div class="svc-head">${img(s)}<div><h1>${esc(s.name)}</h1><p class="mut">${esc(s.desc || '')}</p></div></div>
+      <form data-form="order" data-id="${esc(s.id)}">
+        <div class="fields">${(s.fields || []).map(fieldHtml).join('')}</div>
+        ${s.isApi ? '' : '<label class="check"><input type="checkbox" required> Yeh details meri hain ya unki sahmati se di gayi hain</label>'}
+        <div class="bill"><span>Rate <b>${rs(s.price)}</b></span><span>Balance <b>${rs(D.me.wallet)}</b></span></div>
+        ${low ? '<a class="btn big warn" href="#/wallet">Balance kam hai: Add Money</a>' : `<button class="btn big" ${cust ? '' : 'disabled'}>${s.isApi ? '⚡ Result nikalein' : '✈ Submit karein'}</button>`}
+        <p class="mut center">Fail ya reject hone par poora paisa wallet me wapas.</p>
+      </form>
+    </div>
+    ${recent.length ? `<h2>Haal ke orders</h2>${recent.map(orderCard).join('')}` : ''}`;
+}
+
+const fileLinks = id => `<a class="btn s ghost" href="/api/file/${esc(id)}" target="_blank" rel="noopener">👁️ Dekhein</a> <a class="btn s ok" href="/api/file/${esc(id)}?dl=1">⬇ Download</a>`;
+const kv = obj => Object.entries(obj || {}).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</b></div>`).join('');
+function orderCard(o) {
+  return `<article class="order ${esc(o.status)}">
+    <div class="o-top"><b>${esc(o.sname)}</b><span class="tag ${esc(o.status)}">${esc(o.status === 'Completed' ? 'Success' : o.status)}</span></div>
+    <small class="mut">#${esc(o.id)} · ${o.isApi ? 'API' : 'Manual'} · ${rs(o.price)} · ${esc(o.t)}</small>
+    ${o.status === 'Rejected' ? `<p class="reason"><b>Reject ka karan:</b> ${esc(o.reason)}<br><small>${rs(o.price)} wallet me wapas.</small></p>` : ''}
+    ${o.apiResult ? `<div class="result">${kv(o.apiResult)}</div>` : ''}
+    ${o.result && o.result.note ? `<p class="okmsg">📝 ${esc(o.result.note)}</p>` : ''}
+    ${o.result && o.result.file ? `<div class="row">🧾 Aapki slip: ${fileLinks(o.result.file)}</div>` : ''}
+  </article>`;
+}
+const filters = list => `<div class="pills">${['All', 'Pending', 'Processing', 'Completed', 'Rejected'].map(f => `<button data-act="filter" data-v="${f}" class="${oFilter === f ? 'on' : ''}">${f} (${f === 'All' ? list.length : list.filter(o => o.status === f).length})</button>`).join('')}</div>`;
+const filtered = list => list.filter(o => oFilter === 'All' || o.status === oFilter);
+function ordersView() {
+  return `<h1>Mere Orders</h1>${filters(D.orders)}${filtered(D.orders).map(orderCard).join('') || '<div class="empty">Koi order nahi</div>'}`;
+}
+function queueView() {
+  const manual = D.orders.filter(o => !o.isApi);
+  return `<h1>Manual Order Queue</h1>${filters(manual)}${filtered(manual).map(o => `
+    <article class="order ${esc(o.status)}">
+      <div class="o-top"><b>${esc(o.sname)}</b><span class="tag ${esc(o.status)}">${esc(o.status)}</span></div>
+      <small class="mut">#${esc(o.id)} · ${esc(o.uname)} · ${rs(o.price)} · ${esc(o.t)}</small>
+      ${o.reason ? `<p class="reason">${esc(o.reason)}</p>` : ''}
+      <div class="row"><button class="btn s" data-act="open" data-id="${esc(o.id)}">${o.status === 'Pending' || o.status === 'Processing' ? 'Kholein: Success / Reject' : 'Details dekhein'}</button>
+      ${o.result && o.result.file ? fileLinks(o.result.file) : ''}</div>
+    </article>`).join('') || '<div class="empty">Queue khali hai</div>'}`;
+}
+const closeModal = () => { $('#modal').innerHTML = ''; };
+function openOrder(id) {
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  const open = o.status === 'Pending' || o.status === 'Processing';
+  $('#modal').innerHTML = `<div class="overlay"><div class="sheet">
+    <div class="o-top"><h3>#${esc(o.id)} ${esc(o.sname)}</h3><button class="iconbtn dark" data-act="close">✕</button></div>
+    <p class="mut">${esc(o.uname)} · ${rs(o.price)} · ${esc(o.status)}</p>
+    ${(o.data || []).map(d => d.file ? `<div class="kv"><span>${esc(d.label)}</span><div>${fileLinks(d.file)}</div></div>` : `<div class="kv"><span>${esc(d.label)}</span><b>${esc(d.value)}</b></div>`).join('')}
+    ${open ? `
+      ${o.status === 'Pending' ? `<button class="btn s ghost" data-act="processing" data-id="${esc(o.id)}">Processing mark karein</button>` : ''}
+      <form data-form="success" data-id="${esc(o.id)}" class="box okbox"><h4>✅ Success</h4>
+        <label>Slip (JPG / PNG / PDF)<input name="slip" type="file" accept="image/jpeg,image/png,application/pdf"></label>
+        <label>Note<input name="note" placeholder="Kaam ho gaya"></label>
+        <button class="btn ok">Success karke customer ko bhejein</button></form>
+      <form data-form="reject" data-id="${esc(o.id)}" class="box nobox"><h4>✕ Reject</h4>
+        <label>Karan (customer ko dikhega)<textarea name="reason" required></textarea></label>
+        <button class="btn bad">Reject aur refund</button></form>` : ''}
+  </div></div>`;
+}
+
+function walletView() {
+  return `<div class="wallet-card"><small>Wallet Balance</small><b>${rs(D.me.wallet)}</b></div>
+    <div class="card"><h3>Add Money</h3>${D.rzp ? `<div class="pills">${[50, 100, 200, 500].map(a => `<button data-act="amt" data-v="${a}">₹${a}</button>`).join('')}</div>
+      <form data-form="pay"><label>Amount (₹)<input name="amount" type="number" min="1" max="50000" step="1" required></label><button class="btn big ok">Razorpay se Pay karein</button></form>` : '<p class="mut">Online payment abhi chalu nahi hai. Admin se sampark karein.</p>'}</div>
+    <div class="card"><h3>History</h3>${txnTable(D.txns)}</div>`;
+}
+const txnTable = list => list.length ? `<div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amount</th><th>Detail</th></tr>${list.map(t => `<tr><td>${esc(t.t)}</td><td>${esc(t.uname)}</td><td>${esc(t.type)}</td><td>${rs(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')}</table></div>` : '<p class="mut">Abhi koi entry nahi</p>';
+
+function supportView() {
+  const cust = D.me.role === 'customer';
+  return `<h1>Complaints / Help</h1>
+    ${cust ? '<form data-form="complaint" class="card"><label>Aapki problem<textarea name="msg" required></textarea></label><button class="btn">Bhejein</button></form>' : ''}
+    ${D.complaints.map(c => `<article class="order"><div class="o-top"><b>${esc(c.id)} · ${esc(c.uname)}</b><span class="tag ${esc(c.status)}">${esc(c.status)}</span></div><p>${esc(c.msg)}</p>
+      ${c.reply ? `<p class="okmsg">Jawab: ${esc(c.reply)}</p>` : ''}
+      ${!cust && c.status === 'Open' ? `<form data-form="reply" data-id="${esc(c.id)}" class="row"><input name="reply" placeholder="Jawab likhein" required><button class="btn s">Send</button></form>` : ''}</article>`).join('') || '<div class="empty">Koi complaint nahi</div>'}`;
+}
+function profileView() {
+  return `<h1>Profile</h1><div class="card"><div class="kv"><span>ID</span><b>${esc(D.me.id)}</b></div><div class="kv"><span>Naam</span><b>${esc(D.me.name)}</b></div><div class="kv"><span>Mobile</span><b>${esc(D.me.mobile || '-')}</b></div></div>
+    <form data-form="password" class="card"><h3>Password badlein</h3><label>Purana password<input name="old" type="password" required></label><label>Naya password (8+)<input name="next" type="password" minlength="8" required></label><button class="btn">Update</button></form>`;
+}
+
+function adminView() {
+  const o = D.orders, n = s => o.filter(x => x.status === s).length;
+  const stat = (l, v) => `<div class="stat"><small>${l}</small><b>${v}</b></div>`;
+  return `<h1>Admin Desk</h1>
+    <div class="wallet-card admin"><small>Admin Wallet (success orders ki kamai)</small><b>${rs(D.adminWallet)}</b></div>
+    <div class="stats">${stat('Users', D.users.length)}${stat('Pending', n('Pending'))}${stat('Success', n('Completed'))}${stat('Rejected', n('Rejected'))}</div>
+    <div class="card"><p>API key: <b>${D.config.quizella ? 'set hai' : 'set nahi'}</b> · Razorpay: <b>${D.rzp ? 'set hai' : 'set nahi'}</b> · Telegram: <b>${D.config.telegram ? 'set hai' : 'set nahi'}</b></p>
+      <a class="btn" href="#/queue">Order queue kholein</a> <a class="btn ghost" href="/api/backup">⬇ Backup</a></div>
+    <form data-form="announce" class="card"><h3>Notification bhejein</h3><label>User ID ya ALL<input name="uid" value="ALL"></label><label>Message<input name="msg" required></label><button class="btn">Bhejein</button></form>
+    <div class="card"><h3>Activity Log</h3><div class="tw"><table>${D.logs.map(l => `<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join('')}</table></div></div>`;
+}
+const fieldLines = s => (s.fields || []).map(f => `${f.label} | ${f.type}${f.type === 'dropdown' ? ':' + (f.opts || '') : ''}${f.req ? '' : ' | optional'}`).join('\n');
+function serviceForm(s) {
+  return `<form data-form="service" data-id="${esc(s.id || '')}">
+    <div class="fields"><label>Naam<input name="name" value="${esc(s.name || '')}" required></label>
+    <label>Price (₹)<input name="price" type="number" min="0" step="0.5" value="${esc(s.price ?? 50)}" required></label>
+    <label>Category<select name="cat">${Object.entries(CATS).filter(c => c[0] !== 'all').map(([k, v]) => `<option value="${k}" ${s.cat === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>Description<input name="desc" value="${esc(s.desc || '')}"></label></div>
+    ${s.isApi ? `<label>Quizella endpoint (khali = free public API)<input name="endpoint" value="${esc(s.endpoint || '')}" placeholder="/api/v1/....php"></label>`
+    : `<label>Fields: har line me "Naam | type". Type: text, tel, email, number, date, file, dropdown:A,B<textarea name="fields" rows="6" required>${esc(s.id ? fieldLines(s) : 'Poora Naam | text\nMobile Number | tel\nDocument | file')}</textarea></label>`}
+    <button class="btn ok">Save</button></form>`;
+}
+function servicesView() {
+  const row = s => `<details class="card" data-key="${esc(s.id)}"><summary>${img(s)}<b>${esc(s.name)}</b><span>${rs(s.price)}</span><span class="tag ${s.on !== false ? 'ON' : 'OFF'}">${s.on !== false ? 'ON' : 'OFF'}</span></summary>
+    ${serviceForm(s)}<div class="row"><button class="btn s ghost" data-act="toggle" data-id="${esc(s.id)}">${s.on !== false ? 'Band karein' : 'Chalu karein'}</button>${s.isApi ? '' : `<button class="btn s bad" data-act="delete" data-id="${esc(s.id)}">Delete</button>`}</div></details>`;
+  return `<h1>Services</h1><details class="card add" data-key="new"><summary><b>➕ Nayi Manual Service</b></summary>${serviceForm({})}</details>
+    <h2>⚡ API</h2>${D.services.filter(s => s.isApi).map(row).join('')}<h2>🛠️ Manual</h2>${D.services.filter(s => !s.isApi).map(row).join('')}`;
+}
+function usersView() {
+  return `<h1>Users & Staff</h1>
+    <form data-form="staff" class="card"><h3>Staff ID banayein</h3><div class="fields"><label>Naam<input name="name" required></label><label>Username<input name="user" required></label><label>Password (8+)<input name="pass" type="password" minlength="8" required></label></div><button class="btn ok">Banayein</button></form>
+    ${D.users.map(u => `<article class="order"><div class="o-top"><b>${esc(u.name)} <small class="mut">${esc(u.id)} · ${esc(u.role)}</small></b><span class="tag ${u.locked ? 'OFF' : 'ON'}">${u.locked ? 'Blocked' : 'Active'}</span></div>
+      <small class="mut">${esc(u.u)} ${esc(u.mobile)} · Wallet ${rs(u.wallet)}</small>
+      ${u.id !== D.me.id ? `<div class="row"><button class="btn s ${u.locked ? 'ok' : 'bad'}" data-act="lock" data-id="${esc(u.id)}">${u.locked ? 'Unblock' : 'Block'}</button><button class="btn s ghost" data-act="reset" data-id="${esc(u.id)}">Password reset</button></div>` : ''}</article>`).join('')}`;
+}
+function moneyView() {
+  return `<h1>Wallet & Payments</h1>
+    <form data-form="wallet" class="card"><h3>Customer wallet Add / Deduct</h3><div class="fields"><label>User ID ya username<input name="user" required></label><label>Amount<input name="amount" type="number" min="1" step="0.01" required></label><label>Type<select name="type"><option value="Credit">Add</option><option value="Debit">Deduct</option></select></label><label>Karan<input name="reason"></label></div><button class="btn">Save</button></form>
+    <div class="card"><h3>Razorpay Payments</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amount</th><th>Status</th><th>Time</th></tr>${D.pays.map(p => `<tr><td>${esc(p.id)}</td><td>${esc(p.uname)}</td><td>${rs(p.amt)}</td><td>${esc(p.status)}</td><td>${esc(p.t)}</td></tr>`).join('')}</table></div></div>
+    <div class="card"><h3>Transactions</h3>${txnTable(D.txns)}</div>`;
+}
+function settingsView() {
+  const S = D.settings;
+  return `<h1>Settings</h1><form data-form="settings" class="card">
+    <label>Website Name<input name="title" value="${esc(S.title)}"></label><label>Top Notice<input name="notice" value="${esc(S.notice)}"></label>
+    <label>WhatsApp Number<input name="waNumber" value="${esc(S.waNumber)}"></label><label>Logo URL (https)<input name="logoUrl" value="${esc(S.logoUrl)}"></label>
+    <label>Telegram Bot Token (khali = purana rahega)<input name="tgBotToken" type="password"></label><label>Telegram Chat ID<input name="tgChatId" value="${esc(D.config.tgChatId)}"></label>
+    <button class="btn ok">Save</button></form>
+    <form data-form="password" class="card"><h3>Mera password</h3><p class="mut">Admin ka password Render ke ADMIN_PASSWORD se tay hota hai; wahan badlein.</p><label>Purana<input name="old" type="password" required></label><label>Naya (8+)<input name="next" type="password" minlength="8" required></label><button class="btn">Update</button></form>`;
+}
+
+/* ---------- files: badi photo ko phone me hi chhota karte hain ---------- */
+const readUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+async function packFile(file) {
+  if (!file) return null;
+  if (file.type.startsWith('image/') && file.size > 600 * 1024) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = bmp.width * k; c.height = bmp.height * k;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      return { name: file.name, dataUrl: c.toDataURL('image/jpeg', 0.85) };
+    } catch (e) { /* original bhej dete hain */ }
   }
-  for (const k of ['users', 'services', 'orders', 'pays', 'complaints', 'logs', 'notifications', 'walletTxns']) if (!Array.isArray(db[k])) db[k] = [];
-  for (const k of ['sessions', 'files', 'settings', 'seq']) if (!db[k] || typeof db[k] !== 'object') db[k] = {};
-  if (db.schema !== 2) {
-    db.services = db.services.filter(s => s && !s.isApi && !RETIRED.has(s.id)).map(s => ({ ...s, icon: s.icon || 'Memo' }));
-    db.orders.forEach(o => {
-      if (o.data) return;
-      o.data = Object.entries(o.formData || {}).map(([label, v]) => {
-        if (String(v).startsWith('data:')) { try { return { label, file: saveFile(v, label, o.uid) }; } catch (e) { return { label, value: '(purani file padhi nahi ja saki)' }; } }
-        return { label, value: String(v) };
-      });
-      o.result = { note: o.adminNote || '' };
-      if (o.resultImage) { try { o.result.file = saveFile(o.resultImage, o.resultFileName, o.uid); delete o.resultImage; } catch (e) {} }
-      o.reason = o.rejectReason || o.errorMsg || '';
-      delete o.formData; delete o.apiPayload;
-    });
-    db.schema = 2;
-  }
-  for (const seed of SEED) if (!db.services.some(s => s.id === seed.id)) db.services.push(JSON.parse(JSON.stringify(seed)));
-  const S = db.settings;
-  S.title = S.title || 'FAST PRINT PORTAL';
-  S.notice = S.notice ?? 'Reject hone par paisa turant wallet me wapas.';
-
-  const adminPass = env('ADMIN_PASSWORD');
-  const adminUser = env('ADMIN_USERNAME', 'admin');
-  if (adminPass) {
-    if (adminPass.length < 8) { console.error('ADMIN_PASSWORD kam se kam 8 akshar ka rakhein'); process.exit(1); }
-    let a = db.users.find(u => u.u === adminUser);
-    if (!a) { a = { id: nextId('ADM', db.users), u: adminUser, name: 'Super Admin', wallet: 0, created: now() }; db.users.push(a); }
-    if (a.role !== 'admin' || !checkPass(adminPass, a.hash)) a.hash = scrypt(adminPass);
-    a.role = 'admin'; a.locked = false;
-  } else if (!db.users.some(u => u.role === 'admin')) console.warn('ADMIN_PASSWORD env set karein, warna admin login nahi banega.');
-
-  /* server band hone se atke API order refund */
-  db.orders.filter(o => o.isApi && o.status === 'Processing').forEach(o => rejectOrder(o, 'Server restart - auto refund'));
-  persist();
+  if (file.size > 5 * 1024 * 1024) throw new Error(`${file.name}: 5MB se chhoti file chunein`);
+  return { name: file.name, dataUrl: await readUrl(file) };
 }
 
-/* ---------- business logic ---------- */
-const userById = id => db.users.find(u => u.id === id);
-function txn(u, type, amt, reason) {
-  u.wallet = money(Number(u.wallet || 0) + (type === 'Debit' ? -amt : amt));
-  db.walletTxns.unshift({ id: 'TXN' + rid(5), uid: u.id, uname: u.u, type, amt, reason, t: now() });
-}
-function notify(uid, title, msg) {
-  db.notifications.unshift({ id: 'NTF' + rid(5), uid, title, msg, t: now() });
-  db.notifications.length = Math.min(db.notifications.length, 500);
-}
-function audit(me, action, detail) {
-  db.logs.unshift({ t: now(), by: me ? `${me.name} (${me.role})` : 'System', action, detail });
-  db.logs.length = Math.min(db.logs.length, 500);
-}
-function rejectOrder(o, reason) {
-  if (o.status === 'Rejected' || o.status === 'Completed') return;
-  o.status = 'Rejected'; o.reason = reason; o.done = now();
-  const u = userById(o.uid);
-  if (u && o.price > 0) txn(u, 'Refund', o.price, `Refund #${o.id}`);
-  notify(o.uid, `Order #${o.id} Rejected`, `Karan: ${reason}. ₹${o.price} wallet me wapas.`);
-}
-function completeOrder(o) {
-  o.status = 'Completed'; o.done = now();
-  notify(o.uid, `Order #${o.id} Success`, `${o.sname} complete ho gaya.`);
-}
-function alertAdmin(text) {
-  const token = env('TG_BOT_TOKEN') || db.settings.tgBotToken, chat = env('TG_CHAT_ID') || db.settings.tgChatId;
-  if (!token || !chat) return;
-  request('POST', `https://api.telegram.org/bot${token}/sendMessage`, { 'Content-Type': 'application/json' }, JSON.stringify({ chat_id: chat, text })).catch(() => {});
-}
-function request(method, url, headers = {}, body, ms = 15000) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    const r = (u.protocol === 'https:' ? https : http).request(u, { method, headers: body ? { ...headers, 'Content-Length': Buffer.byteLength(body) } : headers }, res => {
-      const chunks = [];
-      res.on('data', c => chunks.push(c));
-      res.on('end', () => {
-        clearTimeout(timer);
-        const raw = Buffer.concat(chunks).toString('utf8');
-        let json = null; try { json = JSON.parse(raw); } catch (e) {}
-        resolve({ status: res.statusCode, json });
-      });
-      res.on('error', reject);
-    });
-    const timer = setTimeout(() => r.destroy(new Error('API timeout')), ms);
-    r.on('error', e => { clearTimeout(timer); reject(e); });
-    r.end(body);
-  });
-}
-async function callApi(svc, value) {
-  const kind = API_KINDS[svc.kind];
-  let url = kind.free(encodeURIComponent(value)), headers = {};
-  const viaQ = !!svc.endpoint;
-  if (viaQ) {
-    if (!QKEY) throw new Error('API key set nahi hai');
-    const t = new URL(QBASE + svc.endpoint);
-    t.searchParams.set(kind.param, value);
-    t.searchParams.set('api_key', QKEY);
-    url = t.href; headers = { 'X-API-Key': QKEY };
-  }
-  const { status, json } = await request('GET', url, headers);
-  if (status < 200 || status >= 300 || !json) throw new Error('Record nahi mila');
-  if (viaQ) {
-    if (!(json.ok === true || json.status === true) || json.error) throw new Error(String(json.message || json.error || 'API failed'));
-    return json.data && typeof json.data === 'object' ? json.data : json;
-  }
-  if (svc.kind === 'pincode') {
-    const r = Array.isArray(json) && json[0];
-    if (!r || r.Status !== 'Success' || !r.PostOffice) throw new Error('Pincode nahi mila');
-    return { Pincode: value, 'Post Offices': r.PostOffice.map(p => p.Name).join(', '), District: r.PostOffice[0].District, State: r.PostOffice[0].State };
-  }
-  if (!json.BANK) throw new Error('IFSC nahi mila');
-  return { IFSC: value, Bank: json.BANK, Branch: json.BRANCH, Address: json.ADDRESS, District: json.DISTRICT, State: json.STATE };
-}
-
-function creditPayment(p, paymentId) {
-  if (p.status === 'Completed') return;
-  const u = userById(p.uid);
-  if (!u) return;
-  p.status = 'Completed'; p.paymentId = paymentId;
-  txn(u, 'Credit', p.amt, `Razorpay ${paymentId}`);
-  notify(u.id, 'Payment Success', `₹${p.amt} wallet me add ho gaya.`);
-  alertAdmin(`Wallet add: ${u.name} ₹${p.amt}`);
-}
-
-/* ---------- views ---------- */
-const publicUser = u => ({ id: u.id, u: u.u, name: u.name, mobile: u.mobile || '', role: u.role, wallet: money(u.wallet), locked: !!u.locked });
-const publicSettings = () => ({ title: db.settings.title, notice: db.settings.notice, waNumber: db.settings.waNumber || '', logoUrl: db.settings.logoUrl || '' });
-function view(me) {
-  const staff = me.role !== 'customer', admin = me.role === 'admin';
-  const mine = list => staff ? list : list.filter(x => x.uid === me.id);
-  const out = {
-    ver, me: publicUser(me), settings: publicSettings(), rzp: !!(RZP_ID && RZP_SECRET),
-    services: db.services.filter(s => admin || (s.on !== false && !s.archived)).filter(s => !s.archived)
-      .map(s => s.isApi ? { ...s, endpoint: admin ? s.endpoint : undefined, fields: [{ label: API_KINDS[s.kind].label, type: 'text', req: true, placeholder: API_KINDS[s.kind].hint }] } : s),
-    orders: mine(db.orders).slice(0, 300),
-    notifications: db.notifications.filter(n => n.uid === me.id || n.uid === 'ALL').slice(0, 8),
-    txns: admin ? db.walletTxns.slice(0, 100) : db.walletTxns.filter(t => t.uid === me.id).slice(0, 50),
-    complaints: mine(db.complaints).slice(0, 100)
-  };
-  if (admin) {
-    out.users = db.users.map(publicUser);
-    out.pays = db.pays.slice(0, 100);
-    out.logs = db.logs.slice(0, 60);
-    out.adminWallet = money(db.orders.filter(o => o.status === 'Completed').reduce((a, o) => a + Number(o.price || 0), 0));
-    out.config = { telegram: !!(env('TG_BOT_TOKEN') || db.settings.tgBotToken), tgChatId: db.settings.tgChatId || '', quizella: !!QKEY };
-  }
-  return out;
-}
-
-/* ---------- actions ---------- */
-class Bad extends Error { constructor(msg, code = 400) { super(msg); this.code = code; } }
-const str = (v, max = 200) => String(v ?? '').trim().slice(0, max);
-const need = (c, msg, code) => { if (!c) throw new Bad(msg, code); };
-const adminOnly = me => need(me.role === 'admin', 'Sirf admin', 403);
-const staffOnly = me => need(me.role !== 'customer', 'Sirf admin/staff', 403);
-
-const actions = {
-  async order(me, b) {
-    need(me.role === 'customer', 'Order customer account se lagayein', 403);
-    const s = db.services.find(x => x.id === b.sid && !x.archived);
-    need(s && s.on !== false, 'Yeh service abhi band hai');
-    const reqId = str(b.reqId, 60);
-    need(reqId, 'Dobara koshish karein');
-    const dup = db.orders.find(o => o.uid === me.id && o.reqId === reqId);
-    if (dup) return { orderId: dup.id };
-    const price = money(s.price);
-    need(money(me.wallet) >= price, 'Wallet balance kam hai. Pehle Add Money karein.');
-    const values = Array.isArray(b.values) ? b.values : [];
-    let apiValue = '';
-    const data = [];
-    if (s.isApi) {
-      const kind = API_KINDS[s.kind];
-      apiValue = str(values[0]).toUpperCase();
-      need(kind.re.test(apiValue), `${kind.label} sahi nahi hai (jaise ${kind.hint})`);
-      data.push({ label: kind.label, value: apiValue });
-    } else {
-      const saved = [];
-      try {
-        (s.fields || []).forEach((f, i) => {
-          const v = values[i];
-          if (f.type === 'file') {
-            need(!f.req || (v && v.dataUrl), `${f.label} zaroori hai`);
-            if (v && v.dataUrl) { const id = saveFile(v.dataUrl, v.name, me.id); saved.push(id); data.push({ label: f.label, file: id }); }
-          } else {
-            const t = str(v, 500);
-            need(!f.req || t, `${f.label} zaroori hai`);
-            data.push({ label: f.label, value: t });
-          }
-        });
-      } catch (e) {
-        saved.forEach(id => { delete db.files[id]; fs.rmSync(path.join(UPLOADS, id), { force: true }); });
-        throw new Bad(e.message);
+/* ---------- events ---------- */
+const forms = {
+  login: async v => { if (await act('login', v)) go(location.hash || '#/'); },
+  register: async v => { if (await act('register', v, 'Account ban gaya')) go('#/home'); },
+  async order(v, form) {
+    const s = D.services.find(x => x.id === form.dataset.id);
+    const btn = form.querySelector('button'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = '⏳ Ruko…';
+    try {
+      const values = [];
+      for (let i = 0; i < s.fields.length; i++) {
+        const el = form.elements['f' + i];
+        values.push(s.fields[i].type === 'file' ? await packFile(el.files[0]) : el.value);
       }
-    }
-    const o = { id: nextId('ORD', db.orders), reqId, sid: s.id, sname: s.name, uid: me.id, uname: me.u, price, isApi: !!s.isApi, status: s.isApi ? 'Processing' : 'Pending', data, result: {}, reason: '', t: now() };
-    txn(me, 'Debit', price, `Order #${o.id} ${s.name}`);
-    db.orders.unshift(o);
-    persist();
-    if (s.isApi) {
-      try { o.apiResult = await callApi(s, apiValue); completeOrder(o); }
-      catch (e) { rejectOrder(o, e.message || 'API failed'); }
-    } else alertAdmin(`Naya order #${o.id}\n${s.name}\n${me.name} ₹${price}`);
-    return { orderId: o.id };
+      reqId = reqId || crypto.getRandomValues(new Uint32Array(4)).join('-');
+      const j = await act('order', { sid: s.id, values, reqId });
+      if (!j) return;
+      reqId = ''; dirty = false; oFilter = 'All';
+      const o = j.orders.find(x => x.id === j.orderId);
+      toast(o.status === 'Rejected' ? `${o.reason}. Paisa wapas.` : o.status === 'Completed' ? 'Result aa gaya' : 'Order admin ko bhej diya', o.status === 'Rejected');
+      go('#/orders');
+    } catch (e) { toast(e.message, true); }
+    finally { btn.disabled = false; btn.textContent = label; }
   },
-
-  orderStatus(me, b) {
-    staffOnly(me);
-    const o = db.orders.find(x => x.id === b.id);
-    need(o, 'Order nahi mila', 404);
-    need(!o.isApi, 'API order apne aap chalta hai');
-    need(o.status === 'Pending' || o.status === 'Processing', `Order pehle hi ${o.status} hai`);
-    if (b.status === 'Processing') o.status = 'Processing';
-    else if (b.status === 'Completed') {
-      const note = str(b.note, 500);
-      need((b.file && b.file.dataUrl) || note, 'Slip upload karein ya note likhein');
-      let file;
-      if (b.file && b.file.dataUrl) { try { file = saveFile(b.file.dataUrl, b.file.name, o.uid); } catch (e) { throw new Bad(e.message); } }
-      o.result = { file, note }; completeOrder(o);
-    } else if (b.status === 'Rejected') {
-      const reason = str(b.reason, 500);
-      need(reason, 'Reject karne ka karan likhein');
-      rejectOrder(o, reason);
-    } else throw new Bad('Galat status');
-    audit(me, 'Order', `#${o.id} -> ${o.status}`);
+  async success(v, form) {
+    try {
+      const file = await packFile(form.elements.slip.files[0]);
+      if (await act('orderStatus', { id: form.dataset.id, status: 'Completed', note: v.note, file }, 'Customer ko bhej diya')) { closeModal(); render(); }
+    } catch (e) { toast(e.message, true); }
   },
-
-  complaint(me, b) {
-    need(me.role === 'customer', 'Sirf customer', 403);
-    const msg = str(b.msg, 800); need(msg, 'Problem likhein');
-    db.complaints.unshift({ id: nextId('TKT', db.complaints), uid: me.id, uname: me.u, msg, reply: '', status: 'Open', t: now() });
-    alertAdmin(`Nayi complaint: ${me.name}\n${msg}`);
+  reject: async (v, f) => { if (await act('orderStatus', { id: f.dataset.id, status: 'Rejected', reason: v.reason }, 'Reject + refund ho gaya')) { closeModal(); render(); } },
+  async pay(v) {
+    if (!window.Razorpay) return toast('Payment window load nahi hui. Internet check karein.', true);
+    const j = await act('payCreate', { amount: Number(v.amount) });
+    if (!j) return;
+    new window.Razorpay({
+      key: j.pay.key, order_id: j.pay.orderId, amount: j.pay.amount, currency: 'INR', name: j.pay.name,
+      prefill: { name: D.me.name, contact: D.me.mobile },
+      handler: async resp => {
+        for (let i = 0; i < 20 && busy; i++) await new Promise(r => setTimeout(r, 300));
+        if (await act('payVerify', resp, 'Paisa wallet me add ho gaya')) { dirty = false; render(); }
+      }
+    }).open();
   },
-  reply(me, b) {
-    staffOnly(me);
-    const c = db.complaints.find(x => x.id === b.id), r = str(b.reply, 800);
-    need(c && r, 'Reply likhein');
-    c.reply = r; c.status = 'Resolved';
-    notify(c.uid, 'Complaint ka jawab', r);
-  },
-  password(me, b) {
-    need(checkPass(b.old, me.hash), 'Purana password galat hai');
-    need(String(b.next || '').length >= 8, 'Naya password 8+ akshar ka ho');
-    me.hash = scrypt(b.next);
-  },
-
-  async payCreate(me, b) {
-    need(me.role === 'customer', 'Sirf customer', 403);
-    need(RZP_ID && RZP_SECRET, 'Online payment abhi set nahi hai', 503);
-    const amt = Number(b.amount);
-    need(Number.isInteger(amt) && amt >= 1 && amt <= 50000, '₹1 se ₹50000 ke beech amount dalein');
-    const r = await request('POST', `${RZP_BASE}/v1/orders`, {
-      'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(`${RZP_ID}:${RZP_SECRET}`).toString('base64')
-    }, JSON.stringify({ amount: amt * 100, currency: 'INR', receipt: 'w_' + rid(8) }));
-    need(r.status === 200 && r.json && r.json.id, (r.json && r.json.error && r.json.error.description) || 'Razorpay error', 502);
-    db.pays.unshift({ id: nextId('PAY', db.pays), uid: me.id, uname: me.u, amt, orderId: r.json.id, status: 'Created', t: now() });
-    return { pay: { key: RZP_ID, orderId: r.json.id, amount: amt * 100, name: db.settings.title } };
-  },
-  payVerify(me, b) {
-    const p = db.pays.find(x => x.orderId && x.orderId === b.razorpay_order_id && x.uid === me.id);
-    need(p, 'Payment record nahi mila', 404);
-    const sig = crypto.createHmac('sha256', RZP_SECRET).update(`${p.orderId}|${b.razorpay_payment_id}`).digest('hex');
-    need(RZP_SECRET && safeEq(sig, b.razorpay_signature || ''), 'Payment verify nahi hua');
-    creditPayment(p, str(b.razorpay_payment_id, 60));
-  },
-
-  saveService(me, b) {
-    adminOnly(me);
-    let s = b.id && db.services.find(x => x.id === b.id);
-    const name = str(b.name, 80), price = Number(b.price);
-    need(name && Number.isFinite(price) && price >= 0, 'Naam aur sahi price dalein');
-    if (!s) {
-      s = { id: nextId('SRV', db.services), isApi: false, on: true, icon: 'Memo', fields: [] };
-      db.services.push(s);
-    }
-    Object.assign(s, { name, price: money(price), desc: str(b.desc, 200), cat: str(b.cat, 20) || 'form' });
-    if (s.isApi) {
-      const ep = str(b.endpoint, 120);
-      need(!ep || /^\/[\w\-./]+$/.test(ep), 'Endpoint /api/... jaisa ho (bina ? ke)');
-      s.endpoint = ep;
-    } else {
-      const fields = str(b.fields, 1000).split('\n').map(line => {
-        const [label, type, req] = line.split('|').map(x => (x || '').trim());
-        if (!label) return null;
-        const [kind, ...opts] = (type || 'text').split(':');
-        const t = ['text', 'tel', 'email', 'number', 'date', 'file', 'dropdown'].includes(kind) ? kind : 'text';
-        return F(label, t, req !== 'optional', t === 'dropdown' ? { opts: opts.join(':') } : {});
-      }).filter(Boolean);
-      need(fields.length, 'Kam se kam ek field dalein');
-      s.fields = fields;
-    }
-    audit(me, 'Service', `${s.name} ₹${s.price}`);
-  },
-  toggleService(me, b) {
-    adminOnly(me);
-    const s = db.services.find(x => x.id === b.id); need(s, 'Service nahi mili', 404);
-    s.on = s.on === false;
-    audit(me, 'Service', `${s.name} ${s.on ? 'ON' : 'OFF'}`);
-  },
-  deleteService(me, b) {
-    adminOnly(me);
-    const s = db.services.find(x => x.id === b.id); need(s, 'Service nahi mili', 404);
-    s.archived = true;
-    audit(me, 'Service delete', s.name);
-  },
-  lockUser(me, b) {
-    adminOnly(me);
-    const u = userById(b.id); need(u && u.id !== me.id, 'Is user ko block nahi kar sakte');
-    u.locked = !u.locked;
-    if (u.locked) Object.keys(db.sessions).forEach(k => { if (db.sessions[k].uid === u.id) delete db.sessions[k]; });
-    audit(me, 'User', `${u.id} ${u.locked ? 'Blocked' : 'Unblocked'}`);
-  },
-  resetPassword(me, b) {
-    adminOnly(me);
-    const u = userById(b.id); need(u && String(b.next || '').length >= 8, 'Password 8+ akshar ka ho');
-    u.hash = scrypt(b.next);
-    Object.keys(db.sessions).forEach(k => { if (db.sessions[k].uid === u.id) delete db.sessions[k]; });
-    audit(me, 'Password reset', u.id);
-  },
-  wallet(me, b) {
-    adminOnly(me);
-    const u = db.users.find(x => x.id === str(b.user) || x.u === str(b.user));
-    const amt = money(b.amount);
-    need(u && u.role === 'customer', 'Customer nahi mila');
-    need(amt > 0 && ['Credit', 'Debit'].includes(b.type), 'Sahi amount dalein');
-    need(b.type === 'Credit' || u.wallet >= amt, 'Balance itna nahi hai');
-    txn(u, b.type, amt, str(b.reason) || 'Admin adjustment');
-    notify(u.id, 'Wallet update', `${b.type === 'Credit' ? '+' : '-'}₹${amt}`);
-    audit(me, 'Wallet', `${u.id} ${b.type} ${amt}`);
-  },
-  createStaff(me, b) {
-    adminOnly(me);
-    const name = str(b.name, 60), u = str(b.user, 30);
-    need(name && u && String(b.pass || '').length >= 8, 'Naam, username aur 8+ akshar password');
-    need(!db.users.some(x => x.u === u), 'Username pehle se hai');
-    db.users.push({ id: nextId('STF', db.users), u, name, role: 'staff', hash: scrypt(b.pass), wallet: 0, created: now() });
-    audit(me, 'Staff', u);
-  },
-  announce(me, b) {
-    adminOnly(me);
-    const msg = str(b.msg, 500), uid = str(b.uid) || 'ALL';
-    need(msg, 'Message likhein');
-    notify(uid, 'Admin Notice', msg);
-  },
-  settings(me, b) {
-    adminOnly(me);
-    const S = db.settings;
-    S.title = str(b.title, 60) || S.title;
-    S.notice = str(b.notice, 300);
-    S.waNumber = str(b.waNumber, 20);
-    S.logoUrl = str(b.logoUrl, 300);
-    if (str(b.tgBotToken)) S.tgBotToken = str(b.tgBotToken);
-    S.tgChatId = str(b.tgChatId, 40);
-    audit(me, 'Settings', 'Updated');
-  }
+  complaint: async v => saved(await act('complaint', v, 'Complaint bhej di')),
+  reply: async (v, f) => saved(await act('reply', { id: f.dataset.id, ...v }, 'Jawab bhej diya')),
+  password: async v => saved(await act('password', v, 'Password badal gaya')),
+  service: async (v, f) => saved(await act('saveService', { id: f.dataset.id, ...v }, 'Save ho gaya')),
+  staff: async v => saved(await act('createStaff', v, 'Staff ban gaya')),
+  wallet: async v => saved(await act('wallet', v, 'Wallet update')),
+  announce: async v => saved(await act('announce', v, 'Bhej diya')),
+  settings: async v => saved(await act('settings', v, 'Save ho gaya'))
 };
+function saved(ok) { if (ok) { dirty = false; render(); } }
 
-/* ---------- http ---------- */
-const hits = new Map();
-function limit(key, max, ms) {
-  const t = Date.now(), h = (hits.get(key) || []).filter(x => t - x < ms);
-  h.push(t); hits.set(key, h);
-  need(h.length <= max, 'Bahut zyada koshish. Thodi der baad karein.', 429);
-}
-setInterval(() => hits.clear(), 3600000).unref();
+document.addEventListener('submit', e => {
+  const form = e.target.closest('form[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  const v = {};
+  new FormData(form).forEach((val, k) => { if (typeof val === 'string') v[k] = val; });
+  forms[form.dataset.form](v, form);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'search') { query = e.target.value; $('#grid').innerHTML = serviceGrid(); }
+  else if (e.target.closest('form')) dirty = true;
+});
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const { act: a, v, id } = el.dataset;
+  if (a === 'tab') { tab = v; render(); }
+  else if (a === 'cat') { cat = v; render(); }
+  else if (a === 'filter') { oFilter = v; render(); }
+  else if (a === 'theme') { const d = document.documentElement.classList.toggle('dark'); try { localStorage.setItem('theme', d ? 'd' : 'l'); } catch (er) {} }
+  else if (a === 'logout') { if (await act('logout', {})) { D = await api('me'); location.hash = ''; render(); } }
+  else if (a === 'open') openOrder(id);
+  else if (a === 'close') closeModal();
+  else if (a === 'processing') { if (await act('orderStatus', { id, status: 'Processing' })) { render(); openOrder(id); } }
+  else if (a === 'amt') { $('input[name=amount]').value = v; }
+  else if (a === 'toggle') saved(await act('toggleService', { id }));
+  else if (a === 'delete') { if (confirm('Service delete karein?')) saved(await act('deleteService', { id })); }
+  else if (a === 'lock') saved(await act('lockUser', { id }));
+  else if (a === 'reset') { const next = prompt('Naya password (8+ akshar):'); if (next) saved(await act('resetPassword', { id, next }, 'Password badal gaya')); }
+});
 
-function send(req, res, code, body, type = 'application/json', extra = {}) {
-  let buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra };
-  if (buf.length > 1000 && /json|text|javascript/.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) { buf = zlib.gzipSync(buf); headers['Content-Encoding'] = 'gzip'; }
-  res.writeHead(code, headers);
-  res.end(buf);
-}
-function rawBody(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(new Bad('Files bahut badi hain', 413)); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-  });
-}
-function session(req) {
-  const m = /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-  const s = m && db.sessions[m[1]];
-  if (!s || s.exp < Date.now()) return {};
-  const me = userById(s.uid);
-  return me && !me.locked ? { me, sid: m[1] } : {};
-}
-function startSession(req, res, me) {
-  Object.keys(db.sessions).forEach(k => { if (db.sessions[k].exp < Date.now()) delete db.sessions[k]; });
-  const sid = rid(32);
-  db.sessions[sid] = { uid: me.id, exp: Date.now() + SESSION_MS };
-  persist();
-  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MS / 1000}${secure}`);
-}
+/* status apne aap update; form bharte waqt page nahi chhedte */
+setInterval(async () => {
+  if (!D || !D.me || busy || document.hidden) return;
+  try {
+    const j = await api('me?v=' + D.ver);
+    if (j.same || busy) return;
+    D = j;
+    if (!dirty && !$('#modal').innerHTML && !$('details[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) render();
+  } catch (e) {}
+}, 6000);
 
-const STATIC = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/script.js': ['script.js', 'application/javascript'], '/style.css': ['style.css', 'text/css'] };
-const CSP = "default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.razorpay.com; frame-src https://*.razorpay.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-
-async function handle(req, res) {
-  const url = new URL(req.url, 'http://x');
-  const p = url.pathname;
-  if (req.method === 'GET' && STATIC[p]) {
-    const [f, type] = STATIC[p];
-    return send(req, res, 200, fs.readFileSync(path.join(__dirname, f)), type + '; charset=utf-8', { 'Cache-Control': 'no-cache', 'Content-Security-Policy': CSP });
-  }
-  const { me, sid } = session(req);
-  if (req.method === 'GET' && p === '/api/me') {
-    if (!me) return send(req, res, 200, { me: null, settings: publicSettings() });
-    return send(req, res, 200, url.searchParams.get('v') === String(ver) ? { same: true } : view(me));
-  }
-  if (req.method === 'GET' && p.startsWith('/api/file/')) {
-    const id = p.slice(10), f = /^[a-f0-9]{32}$/.test(id) && db.files[id];
-    need(me && f && (me.role !== 'customer' || f.owner === me.id), 'File nahi mili', 404);
-    return send(req, res, 200, fs.readFileSync(path.join(UPLOADS, id)), f.mime, { 'Content-Disposition': `${url.searchParams.has('dl') ? 'attachment' : 'inline'}; filename="${f.name}"` });
-  }
-  if (req.method === 'GET' && p === '/api/backup') {
-    need(me && me.role === 'admin', 'Sirf admin', 403);
-    const { sessions, ...safe } = db;
-    return send(req, res, 200, { data: safe }, 'application/json', { 'Content-Disposition': 'attachment; filename="portal-backup.json"' });
-  }
-  need(req.method === 'POST' && p.startsWith('/api/'), 'Not found', 404);
-
-  if (p === '/api/pay/webhook') {
-    const raw = await rawBody(req);
-    need(RZP_HOOK && safeEq(crypto.createHmac('sha256', RZP_HOOK).update(raw).digest('hex'), req.headers['x-razorpay-signature'] || ''), 'Bad signature');
-    const ev = JSON.parse(raw), e = ev.payload && ev.payload.payment && ev.payload.payment.entity;
-    const pay = e && db.pays.find(x => x.orderId === e.order_id);
-    if (pay && (ev.event === 'payment.captured' || ev.event === 'order.paid') && e.amount === pay.amt * 100) { creditPayment(pay, e.id); persist(); }
-    return send(req, res, 200, { ok: true });
-  }
-
-  need(/^application\/json/.test(req.headers['content-type'] || ''), 'JSON chahiye', 415);
-  let b;
-  try { b = JSON.parse((await rawBody(req)).toString() || '{}') || {}; }
-  catch (e) { throw e instanceof Bad ? e : new Bad('Invalid JSON'); }
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
-  const action = p.slice(5);
-
-  if (action === 'login') {
-    const u = str(b.user, 40);
-    limit(`login:${ip}:${u}`, 8, 600000);
-    limit(`login-user:${u}`, 30, 600000);
-    const user = db.users.find(x => (x.u === u || (x.mobile && x.mobile === u)) && checkPass(b.pass, x.hash));
-    need(user, 'Galat username ya password', 401);
-    need(!user.locked, 'Account block hai. Admin se sampark karein.', 403);
-    if (!String(user.hash).startsWith('s2:')) user.hash = scrypt(b.pass);
-    startSession(req, res, user);
-    return send(req, res, 200, view(user));
-  }
-  if (action === 'register') {
-    limit(`reg:${ip}`, 5, 3600000);
-    const name = str(b.name, 60), mobile = str(b.mobile, 10), u = str(b.user, 30);
-    need(name && /^[6-9]\d{9}$/.test(mobile), 'Naam aur sahi 10-digit mobile dalein');
-    need(/^[\w.\-]{3,30}$/.test(u), 'Username 3+ akshar (a-z, 0-9)');
-    need(String(b.pass || '').length >= 8, 'Password 8+ akshar ka rakhein');
-    need(!db.users.some(x => [x.u, x.mobile].includes(u) || [x.u, x.mobile].includes(mobile)), 'Mobile ya username pehle se registered hai');
-    const user = { id: nextId('CUS', db.users), u, name, mobile, role: 'customer', hash: scrypt(b.pass), wallet: 0, created: now() };
-    db.users.push(user);
-    startSession(req, res, user);
-    return send(req, res, 200, view(user));
-  }
-  need(me, 'Login karein', 401);
-  if (action === 'logout') {
-    delete db.sessions[sid]; persist();
-    res.setHeader('Set-Cookie', 'sid=; Path=/; Max-Age=0');
-    return send(req, res, 200, { ok: true });
-  }
-  need(Object.hasOwn(actions, action), 'Not found', 404);
-  const extra = await actions[action](me, b);
-  persist();
-  send(req, res, 200, { ...view(me), ...(extra || {}) });
-}
-
-boot();
-http.createServer((req, res) => {
-  handle(req, res).catch(e => {
-    if (!(e instanceof Bad)) console.error(e);
-    if (!res.headersSent) send(req, res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e instanceof Bad ? e.message : 'Server error' });
-  });
-}).listen(PORT, () => console.log('Portal running on ' + PORT));
+(async function start() {
+  try { if (localStorage.getItem('theme') === 'd') document.documentElement.classList.add('dark'); } catch (e) {}
+  try { D = await api('me'); render(); }
+  catch (e) { $('#root').innerHTML = '<p class="boot">Server se judne me dikkat. Page refresh karein.</p>'; }
+})();
