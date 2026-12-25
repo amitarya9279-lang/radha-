@@ -178,6 +178,98 @@ http.createServer((req, res) => {
   if (url === '/api/telegram-alert' && req.method === 'POST') {
     return readBody(req, res, j => sendTelegramAlert(j.text || '', r => send(res, 200, r)));
   }
+  // Transactional order endpoints. These are additive; the existing Quizella gateway and Razorpay routes remain untouched.
+  if (url === '/api/orders/submit' && req.method === 'POST') {
+    return readBody(req, res, j => {
+      const uid = String(j.uid || '');
+      const sid = String(j.sid || '');
+      const requestKey = String(j.requestKey || '');
+      const user = (state.users || []).find(x => x.id === uid);
+      const service = (state.services || []).find(x => x.id === sid);
+      if (!user || user.locked) return send(res, 403, { ok: false, error: 'Account unavailable' });
+      if (!service || service.archived || service.on === false) return send(res, 404, { ok: false, error: 'Service unavailable' });
+      if (requestKey) {
+        const prior = (state.orders || []).find(x => x.requestKey === requestKey);
+        if (prior) return send(res, 200, { ok: true, duplicate: true, order: prior, wallet: user.wallet, rev });
+      }
+      const price = Math.max(0, Number(service.price || 0) - Number(service.discount || 0));
+      if (user.role !== 'admin' && Number(user.wallet || 0) < price) {
+        return send(res, 400, { ok: false, error: 'Insufficient wallet balance', wallet: Number(user.wallet || 0), required: price });
+      }
+      if (!Array.isArray(state.orders)) state.orders = [];
+      if (!Array.isArray(state.walletTxns)) state.walletTxns = [];
+      if (!state.seq) state.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
+      const n = Number(state.seq.ORD || 1); state.seq.ORD = n + 1;
+      const id = 'ORD' + String(n).padStart(6, '0');
+      user.wallet = Math.max(0, Number(user.wallet || 0) - price);
+      const order = {
+        id, requestKey, sid, sname: service.name, uid: user.id, uname: user.u,
+        price, formData: j.formData && typeof j.formData === 'object' ? j.formData : {},
+        apiPayload: j.apiPayload && typeof j.apiPayload === 'object' ? j.apiPayload : {},
+        isApi: !!service.isApi, status: service.isApi ? 'Processing' : 'Pending',
+        errorMsg: '', t: new Date().toLocaleString('en-IN')
+      };
+      state.orders.unshift(order);
+      state.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-8), uid: user.id, uname: user.u, type: 'Debit', amt: price, reason: `Order #${id} (${service.name})`, t: order.t });
+      if (state.walletTxns.length > 5000) state.walletTxns.length = 5000;
+      rev++; persist();
+      send(res, 201, { ok: true, order, wallet: user.wallet, rev });
+    });
+  }
+  if (url === '/api/orders/api-result' && req.method === 'POST') {
+    return readBody(req, res, j => {
+      const order = (state.orders || []).find(x => x.id === String(j.orderId || ''));
+      if (!order) return send(res, 404, { ok: false, error: 'Order not found' });
+      if (order.status === 'Rejected' || order.status === 'Completed') return send(res, 409, { ok: false, error: 'Order is already final', order });
+      if (!order.isApi) return send(res, 400, { ok: false, error: 'API result is only valid for API orders' });
+      if (j.ok === true) {
+        order.status = 'Completed';
+        order.apiResult = j.result || {};
+        order.adminNote = 'API completed successfully';
+        order.errorMsg = '';
+      } else {
+        // Keep the charge on hold. Only an explicit Admin/Staff Reject action refunds it.
+        order.status = 'Processing';
+        order.errorMsg = String(j.error || 'API response failed; admin review required').slice(0, 500);
+      }
+      order.updatedAt = new Date().toLocaleString('en-IN');
+      rev++; persist();
+      const user = (state.users || []).find(x => x.id === order.uid);
+      send(res, 200, { ok: true, order, wallet: user ? user.wallet : null, rev });
+    });
+  }
+  if (url === '/api/orders/status' && req.method === 'POST') {
+    return readBody(req, res, j => {
+      const actor = (state.users || []).find(x => x.id === String(j.actorId || ''));
+      if (!actor || !['admin', 'staff', 'distributor', 'operator'].includes(actor.role)) return send(res, 403, { ok: false, error: 'Admin/Staff permission required' });
+      const order = (state.orders || []).find(x => x.id === String(j.orderId || ''));
+      if (!order) return send(res, 404, { ok: false, error: 'Order not found' });
+      const next = String(j.status || '');
+      if (!['Processing', 'Completed', 'Rejected'].includes(next)) return send(res, 400, { ok: false, error: 'Invalid order status' });
+      if (order.status === 'Rejected' || order.status === 'Completed') {
+        return send(res, 409, { ok: false, error: 'Order is already final', order });
+      }
+      if (next === 'Rejected') {
+        const user = (state.users || []).find(x => x.id === order.uid);
+        if (user && !order.refundedAt) {
+          user.wallet = Number(user.wallet || 0) + Number(order.price || 0);
+          order.refundedAt = new Date().toLocaleString('en-IN');
+          if (!Array.isArray(state.walletTxns)) state.walletTxns = [];
+          state.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-8), uid: user.id, uname: user.u, type: 'Refund', amt: Number(order.price || 0), reason: `Reject refund #${order.id}`, t: order.refundedAt });
+        }
+        order.rejectReason = String(j.reason || 'Rejected by Admin/Staff').slice(0, 500);
+      }
+      if (next === 'Completed') {
+        if (j.resultImage) { order.resultImage = j.resultImage; order.resultFileName = String(j.resultFileName || 'result-file').slice(0, 180); }
+        if (j.adminNote) order.adminNote = String(j.adminNote).slice(0, 1000);
+      }
+      order.status = next;
+      order.updatedAt = new Date().toLocaleString('en-IN');
+      rev++; persist();
+      const user = (state.users || []).find(x => x.id === order.uid);
+      send(res, 200, { ok: true, order, wallet: user ? user.wallet : null, rev });
+    });
+  }
     if (url === '/api/quizella-proxy' && req.method === 'POST') {
     return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
   }
