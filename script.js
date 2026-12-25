@@ -767,7 +767,6 @@ let D = {
 
 let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
 let secretModal = false, selectedService = null, adminTab = 'dashboard', orderFilter = 'All', lastSubmitMsg = '', lastSubmitErr = '', isSubmitting = false;
-let mySessionToken = sessionStorage.getItem('pp_tok') || localStorage.getItem('pp_tok') || '';
 let cap = {};
 const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
 newCap();
@@ -776,48 +775,23 @@ const rupee = n => '₹' + Number(n || 0).toFixed(2);
 const toast = m => { const t = $('#toast'); if (!t) return; t.textContent = m; t.style.display = 'block'; clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200); };
 const finalPrice = s => Math.max(0, Number(s.price || 0) - Number(s.discount || 0));
 const nextId = (prefix, pad = 4) => { const n = (D.seq[prefix] || 1); D.seq[prefix] = n + 1; return prefix + String(n).padStart(pad, '0'); };
-const makeSessionToken = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
-function persistMeSession(userObj, token) {
+function persistMeSession(userObj) {
   me = userObj;
-  mySessionToken = token || mySessionToken || makeSessionToken();
-  userObj.sessionToken = mySessionToken;
   userObj.lastSeen = Date.now();
   userObj.isOnline = true;
   try {
     sessionStorage.setItem('pp_me', me.id);
     localStorage.setItem('pp_me', me.id);
-    sessionStorage.setItem('pp_tok', mySessionToken);
-    localStorage.setItem('pp_tok', mySessionToken);
   } catch (e) {}
 }
 
 function clearMeSession() {
   me = null;
-  mySessionToken = '';
   try {
     sessionStorage.removeItem('pp_me');
     localStorage.removeItem('pp_me');
-    sessionStorage.removeItem('pp_tok');
-    localStorage.removeItem('pp_tok');
   } catch (e) {}
-}
-
-function forceLogoutPopup(msg) {
-  clearMeSession();
-  render();
-  const sm = $('#searchModal');
-  if (sm) {
-    sm.innerHTML = `
-    <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
-      <div class="modal-box" style="max-width:400px;text-align:center">
-        <div style="font-size:38px;margin-bottom:8px">🔒</div>
-        <h3 style="margin-bottom:8px;color:#dc2626">Session Logout</h3>
-        <p style="font-size:13.5px;color:#334155;margin-bottom:14px">${esc(msg || 'Aapka ID logout ho chuka hai. Yeh account kisi dusre device/browser par login hua hai.')}</p>
-        <button class="btn r" style="width:100%" onclick="$('#searchModal').innerHTML=''">OK</button>
-      </div>
-    </div>`;
-  }
 }
 
 function applyTheme() { document.documentElement.classList.toggle('dark', localStorage.getItem('pp_theme') === 'dark'); }
@@ -856,14 +830,7 @@ function adoptState(data, r) {
   const targetId = (me && me.id) || savedId;
   if (targetId) {
     const found = D.users.find(u => u.id === targetId);
-    if (found) {
-      // Single-device login enforcement
-      if (mySessionToken && found.sessionToken && found.sessionToken !== mySessionToken) {
-        forceLogoutPopup('Aapka ID logout ho chuka hai kyunki yeh account kisi dusre device ya browser par login hua hai.');
-        return;
-      }
-      me = found;
-    }
+    if (found) me = found;
   }
 }
 
@@ -1042,7 +1009,7 @@ function authView() {
           </div>
         </div>
         <div class="login-right-v4">
-          <div class="login-warn-v4">⚠️ Zaroori Soochna: Ek ID ek hi device par login hogi. Reject hone par paisa auto-refund hota hai.</div>
+          <div class="login-warn-v4">⚠️ Zaroori Soochna: Reject hone par paisa wallet me auto-refund hota hai.</div>
           <div class="login-tabs-v4">
             <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">+ Login</button>
             <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
@@ -1092,7 +1059,7 @@ async function custLogin() {
   if (!user) return toast('Galat login details');
   if (user.locked) return toast('Aapka account block hai. Admin se sampark karein.');
 
-  persistMeSession(user, makeSessionToken());
+  persistMeSession(user);
   view = 'dash';
   render();
   syncRemote(true);
@@ -1141,7 +1108,7 @@ async function secretLogin() {
   if (!user) return toast('Galat admin/staff credentials');
   if (roleSel !== 'auto' && user.role !== roleSel) return toast(`Yeh account ${user.role} ke liye hai`);
 
-  persistMeSession(user, makeSessionToken());
+  persistMeSession(user);
   secretModal = false;
   view = 'dash';
   adminTab = 'orders';
