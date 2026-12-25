@@ -962,3 +962,34 @@ th { background: var(--surface-2); font-weight: 800; }
 .api-card-v2 { padding: 15px; min-height: 112px; }
 .manual-grid-v2 { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .manual-card-v2 { padding: 13px; min-height: 104px; }
+
+
+/* ADDITIVE ADMIN CONTROL CENTER */
+.pp-admin-suite-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;color:#fff;background:radial-gradient(circle at 90% 0%,#4755d9 0,#172554 38%,#080f24 100%);border:1px solid rgba(129,140,248,.55);box-shadow:0 16px 38px rgba(2,6,23,.2)}
+.pp-admin-suite-head small{font-size:10px;letter-spacing:1.8px;color:#a5b4fc;font-weight:900}
+.pp-admin-suite-head h2{font-size:24px;margin:4px 0}
+.pp-admin-suite-head p{font-size:12px;color:#cbd5e1}
+.pp-admin-shortcuts{display:flex;gap:7px;flex-wrap:wrap}
+.pp-admin-shortcuts .btn{border:1px solid rgba(255,255,255,.18)}
+.pp-admin-nav{display:flex;gap:7px;flex-wrap:wrap;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.pp-admin-nav button{border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:8px 11px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer}
+.pp-admin-nav button:hover,.pp-admin-nav button.active{background:linear-gradient(135deg,#4338ca,#2563eb);color:white;border-color:#4f46e5}
+.pp-admin-mini-stats{display:flex;gap:8px;flex-wrap:wrap}
+.pp-admin-mini-stats span{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--mut)}
+.pp-admin-mini-stats b{color:var(--text);margin-left:5px}
+.pp-admin-muted{font-size:12px;color:var(--mut);margin:6px 0 12px}
+@media(max-width:760px){.pp-admin-suite-head{align-items:flex-start;flex-direction:column}.pp-admin-shortcuts{width:100%}.pp-admin-shortcuts .btn{flex:1}.pp-admin-nav{max-height:230px;overflow:auto}.pp-admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pp-provider-block{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.pp-provider-block h4{margin-bottom:8px;text-transform:capitalize}
+
+/* Premium login polish — additive only */
+.auth-wrap.v4{background:radial-gradient(ellipse at 18% 12%,#312e81 0%,#111a3a 38%,#030712 78%)!important;position:relative;isolation:isolate}
+.auth-wrap.v4:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(120deg,transparent 20%,rgba(59,130,246,.08),transparent 72%);animation:ppGlowSweep 12s ease-in-out infinite}
+@keyframes ppGlowSweep{0%,100%{transform:translateX(-12%)}50%{transform:translateX(12%)}}
+.auth-wrap.v4 .login-shell-v4{border-color:rgba(129,140,248,.48)!important;box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 0 1px rgba(96,165,250,.08),0 0 48px rgba(79,70,229,.15)!important}
+.auth-wrap.v4 .login-submit-v4{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;background:linear-gradient(110deg,#4f46e5,#2563eb 55%,#0ea5e9)!important}
+.auth-wrap.v4 .login-submit-v4:hover{transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 12px 30px rgba(37,99,235,.48)}
+.auth-wrap.v4 .login-tabs-v4 button{transition:all .16s ease}
+.auth-wrap.v4 .login-tabs-v4 button:hover{border-color:#60a5fa;transform:translateY(-1px)}
+.auth-wrap.v4 .login-right-v4 input:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(59,130,246,.2)}
