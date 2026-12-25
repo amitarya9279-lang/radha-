@@ -3,6 +3,7 @@ const bodyParser = require('body-parser');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const cors = require('cors');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -10,18 +11,16 @@ const DATA_DIR = path.join(__dirname, 'data');
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(cors());
 app.use(express.static(path.join(__dirname)));
 
-// Data files
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const WALLETS_FILE = path.join(DATA_DIR, 'wallets.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 
-// Ensure data dir exists
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
-// Initialize files if missing
 function initFile(file, defaultVal) {
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, JSON.stringify(defaultVal, null, 2));
@@ -38,19 +37,16 @@ let admin = initFile(ADMIN_FILE, {
   wallet: 0
 });
 
-// Save helpers
 function saveUsers() { fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2)); }
 function saveWallets() { fs.writeFileSync(WALLETS_FILE, JSON.stringify(wallets, null, 2)); }
 function saveOrders() { fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2)); }
 function saveAdmin() { fs.writeFileSync(ADMIN_FILE, JSON.stringify(admin, null, 2)); }
 
-// Ensure user wallet exists
 function ensureWallet(userId) {
   if (!wallets[userId]) wallets[userId] = { balance: 0, history: [] };
   return wallets[userId];
 }
 
-// Add wallet history
 function addWalletHistory(userId, type, amount, note, orderId = null) {
   const w = ensureWallet(userId);
   w.history.push({
@@ -61,8 +57,7 @@ function addWalletHistory(userId, type, amount, note, orderId = null) {
   saveWallets();
 }
 
-// ==================== AUTH ====================
-
+// AUTH
 app.post('/api/register', (req, res) => {
   const { name, mobile, email, password } = req.body || {};
   if (!name || !mobile || !password) {
@@ -74,7 +69,7 @@ app.post('/api/register', (req, res) => {
   const user = {
     id: crypto.randomBytes(12).toString('hex'),
     name, mobile, email: email || '',
-    password, // In production, hash this
+    password,
     role: 'customer',
     createdAt: new Date().toISOString()
   };
@@ -91,7 +86,6 @@ app.post('/api/login', (req, res) => {
     return res.status(400).json({ success: false, message: 'Mobile aur password zaroori hain' });
   }
 
-  // Admin login
   if (role === 'admin' || mobile === admin.username) {
     if (password === admin.password) {
       return res.json({ success: true, role: 'admin', admin: { username: admin.username, wallet: admin.wallet } });
@@ -106,8 +100,7 @@ app.post('/api/login', (req, res) => {
   res.json({ success: true, role: 'customer', user: { id: user.id, name: user.name, mobile: user.mobile, role: user.role } });
 });
 
-// ==================== WALLET ====================
-
+// WALLET
 app.get('/api/wallet/:userId', (req, res) => {
   const w = ensureWallet(req.params.userId);
   res.json({ success: true, balance: w.balance, history: w.history });
@@ -125,25 +118,12 @@ app.post('/api/wallet/add', (req, res) => {
   res.json({ success: true, balance: w.balance });
 });
 
-// ==================== SERVICES ====================
-
+// SERVICES
 app.get('/api/services', (req, res) => {
-  // In production, load from a services file or DB
-  const services = []; // Frontend has SEED_SERVICES; server can return empty or load from file
-  res.json({ success: true, services });
+  res.json({ success: true, services: [] });
 });
 
-app.post('/api/services', (req, res) => {
-  const service = req.body;
-  if (!service || !service.id || !service.name) {
-    return res.status(400).json({ success: false, message: 'Service data invalid hai' });
-  }
-  // Save service to a file if needed
-  res.json({ success: true, message: 'Service saved' });
-});
-
-// ==================== ORDERS ====================
-
+// ORDERS
 app.post('/api/order', (req, res) => {
   const { userId, serviceId, serviceName, price, fields, provider, apiEndpoint } = req.body || {};
   if (!userId || !serviceId || !price) {
@@ -155,7 +135,6 @@ app.post('/api/order', (req, res) => {
     return res.status(400).json({ success: false, message: 'Wallet balance kam hai. Pehle recharge karein.' });
   }
 
-  // Debit customer wallet
   w.balance -= price;
   addWalletHistory(userId, 'debit', price, `Order: ${serviceName}`, null);
   saveWallets();
@@ -165,7 +144,7 @@ app.post('/api/order', (req, res) => {
     userId, serviceId, serviceName, price,
     fields: fields || {},
     provider, apiEndpoint,
-    status: 'pending', // pending / success / rejected / failed
+    status: 'pending',
     createdAt: new Date().toISOString(),
     adminNote: '',
     refunded: false
@@ -173,22 +152,18 @@ app.post('/api/order', (req, res) => {
   orders.push(order);
   saveOrders();
 
-  // If API service, call provider (mocked here)
   if (provider === 'quizella' && apiEndpoint) {
     setTimeout(() => {
-      // Simulate API success/failure
-      const success = Math.random() > 0.2; // 80% success for demo
+      const success = Math.random() > 0.2;
       const orderIdx = orders.findIndex(o => o.id === order.id);
       if (orderIdx === -1) return;
 
       if (success) {
         orders[orderIdx].status = 'success';
-        // Credit admin wallet
         admin.wallet += price;
         saveAdmin();
         saveOrders();
       } else {
-        // Auto-refund customer
         orders[orderIdx].status = 'failed';
         w.balance += price;
         addWalletHistory(userId, 'credit', price, `Auto-refund: ${serviceName}`, order.id);
@@ -207,15 +182,14 @@ app.get('/api/orders/:userId', (req, res) => {
   res.json({ success: true, orders: userOrders });
 });
 
-// ==================== ADMIN ====================
-
+// ADMIN
 app.get('/api/admin/orders', (req, res) => {
   res.json({ success: true, orders, adminWallet: admin.wallet });
 });
 
 app.post('/api/admin/order/:orderId/action', (req, res) => {
   const { orderId } = req.params;
-  const { action, note } = req.body || {}; // action: 'success' | 'reject'
+  const { action, note } = req.body || {};
   const orderIdx = orders.findIndex(o => o.id === orderId);
   if (orderIdx === -1) {
     return res.status(404).json({ success: false, message: 'Order nahi mila' });
@@ -225,34 +199,27 @@ app.post('/api/admin/order/:orderId/action', (req, res) => {
 
   if (action === 'success') {
     order.status = 'success';
-    order.adminNote = note || 'Service success';
+    order.adminNote = note || '';
     admin.wallet += order.price;
     saveAdmin();
     saveOrders();
-    return res.json({ success: true, message: 'Order success mark kiya gaya', order });
+    return res.json({ success: true, message: 'Order success mark kar diya', order });
   }
 
   if (action === 'reject') {
-    // Refund customer wallet
     const w = ensureWallet(order.userId);
-    w.balance += order.price;
-    addWalletHistory(order.userId, 'credit', order.price, `Reject refund: ${order.serviceName}`, order.id);
     order.status = 'rejected';
-    order.adminNote = note || 'Reject kar diya gaya';
+    order.adminNote = note || '';
+    w.balance += order.price;
+    addWalletHistory(order.userId, 'credit', order.price, `Refund: ${order.serviceName}`, order.id);
     order.refunded = true;
     saveWallets();
     saveOrders();
-    return res.json({ success: true, message: 'Order reject kiya gaya aur paisa wapas wallet mein', order });
+    return res.json({ success: true, message: 'Order reject kar diya, refund ho gaya', order });
   }
 
   return res.status(400).json({ success: false, message: 'Invalid action' });
 });
-
-app.get('/api/admin/wallet', (req, res) => {
-  res.json({ success: true, wallet: admin.wallet });
-});
-
-// ==================== START SERVER ====================
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
