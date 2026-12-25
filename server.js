@@ -117,13 +117,22 @@ function forwardQuizella(endpoint, payload, cb) {
       const raw = Buffer.concat(chunks).toString('utf8');
       let parsed = null;
       try { parsed = JSON.parse(raw); } catch (e) { parsed = { raw }; }
-      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 &&
-        parsed && (parsed.ok === true || parsed.status === true) && !parsed.error;
+      const contentType = String(apiRes.headers['content-type'] || '').toLowerCase();
+      if (contentType.includes('application/pdf') && apiRes.statusCode >= 200 && apiRes.statusCode < 300) {
+        return cb({
+          ok: true,
+          status: 200,
+          data: { ok: true, pdf_base64: Buffer.concat(chunks).toString('base64') },
+          error: null
+        });
+      }
+      const statusFlag = parsed && (parsed.ok === true || parsed.status === true || parsed.status === 'success' || parsed.status === 200 || parsed.success === true);
+      const ok = apiRes.statusCode >= 200 && apiRes.statusCode < 300 && parsed && !parsed.error && (statusFlag || (!('status' in parsed) && !('ok' in parsed) && Object.keys(parsed).length > 0 && !parsed.raw));
       cb({
         ok,
         status: ok ? 200 : (apiRes.statusCode >= 400 ? apiRes.statusCode : 400),
         data: parsed,
-        error: ok ? null : ((parsed && (parsed.message || parsed.error)) || 'API failed')
+        error: ok ? null : ((parsed && (parsed.message || parsed.error || parsed.msg)) || 'API failed')
       });
     });
   });
@@ -177,6 +186,7 @@ http.createServer((req, res) => {
     return readBody(req, res, async j => {
       try {
         const amt = Math.round(Number(j.amount || 0));
+        if (!amt || amt < 1) return send(res, 400, { error: 'Amount kam se kam ₹1 hona chahiye' });
         const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
         send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
       } catch (err) { send(res, 500, { error: err.message }); }
@@ -190,8 +200,24 @@ http.createServer((req, res) => {
       if (expected !== j.razorpay_signature) return send(res, 400, { error: 'Invalid signature' });
       const user = (state.users || []).find(u => u.id === j.uid);
       if (!user) return send(res, 404, { error: 'User not found' });
-      user.wallet = Number(user.wallet || 0) + Number(j.amount || 0);
+      const addAmt = Math.round(Number(j.amount || 0));
+      user.wallet = Number(user.wallet || 0) + addAmt;
+      if (!Array.isArray(state.walletTxns)) state.walletTxns = [];
+      state.walletTxns.unshift({
+        id: 'TXN' + Date.now().toString().slice(-6),
+        uid: user.id, uname: user.u, type: 'Credit', amt: addAmt,
+        reason: `Razorpay Add (${j.razorpay_payment_id || ''})`,
+        t: new Date().toLocaleString('en-IN')
+      });
+      if (!Array.isArray(state.pays)) state.pays = [];
+      state.pays.unshift({
+        id: 'PAY' + Date.now().toString().slice(-6),
+        uid: user.id, uname: user.u, amt: addAmt,
+        utr: j.razorpay_payment_id || '', status: 'Completed',
+        t: new Date().toLocaleString('en-IN')
+      });
       rev++; persist();
+      sendTelegramAlert(`💰 <b>Wallet Added</b>\nUser: ${user.name} (${user.u})\nAmount: ₹${addAmt}\nPay ID: ${j.razorpay_payment_id || '-'}`);
       send(res, 200, { ok: true, wallet: user.wallet });
     });
   }
