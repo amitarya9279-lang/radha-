@@ -214,6 +214,119 @@ const SEED_SERVICES = [
       { label: 'UAN Number (12 digits)', param: 'uan_no', type: 'text', placeholder: '123456789012', req: true }
     ],
     instructions: ['12-digit UAN number sahi darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0029', name: 'Voter Mobile Link', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png',
+    cat: 'voter', placement: 'main', serverLabel: 'Form 8 Link', badge: 'API LIVE', sortOrder: 29, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/VoterMobileLink.php',
+    desc: 'EPIC / Voter ID number se mobile number link karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Voter ID / EPIC Number', param: 'epic', type: 'text', placeholder: 'ABC1234567', req: true },
+      { label: 'Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }
+    ],
+    instructions: ['Sahi EPIC aur 10-digit mobile number dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0030', name: 'Pincode Verify', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Round%20pushpin/3D/round_pushpin_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'District & State', badge: 'API LIVE', sortOrder: 30, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pincode-verify.php',
+    desc: '6-digit Indian PIN code se District aur State verify karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PIN Code (6 digits)', param: 'pincode', type: 'text', placeholder: '110001', req: true }],
+    instructions: ['6-digit PIN code darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0031', name: 'IFSC Verify', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bank/3D/bank_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Bank Branch Info', badge: 'API LIVE', sortOrder: 31, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ifsc-verify.php',
+    desc: '11-character IFSC code se Bank, Branch, City aur State check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'IFSC Code', param: 'ifsc', type: 'text', placeholder: 'SBIN0000001', req: true }],
+    instructions: ['11-character IFSC code sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0032', name: 'UPI to Full Info', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Money%20with%20wings/3D/money_with_wings_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'VPA Lookup', badge: 'API LIVE', sortOrder: 32, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/upi_to_full_info.php',
+    desc: 'UPI ID / VPA se account/payee info fetch karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'UPI ID', param: 'upi_id', type: 'text', placeholder: 'sampleuser@upi', req: true }],
+    instructions: ['Sahi UPI ID darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0033', name: 'Mobile to Account Info', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Bank & UPI Info', badge: 'API LIVE', sortOrder: 33, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/Mobile_To_Account_Info.php',
+    desc: '10-digit mobile number se linked UPI, Bank aur IFSC info nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Mobile Number', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }],
+    instructions: ['10-digit mobile number dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0034', name: 'UID to Name', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bust%20in%20silhouette/3D/bust_in_silhouette_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Name Lookup', badge: 'API LIVE', sortOrder: 34, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/uid_to_name.php',
+    desc: '12-digit UID number se naam aur masked mobile check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0035', name: 'Check Aadhaar Validity', price: 10, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Check%20mark%20button/3D/check_mark_button_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Status Check', badge: 'API LIVE', sortOrder: 35, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/check_aadhaar_validity.php',
+    desc: '12-digit UID ki validity, gender, age band aur state check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0036', name: 'Aadhaar to Ration Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Shopping%20bags/3D/shopping_bags_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Ration Details', badge: 'API LIVE', sortOrder: 36, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_ration.php',
+    desc: '12-digit UID se Ration Card number, scheme aur members ki info nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'adharfamily', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0037', name: 'Aadhaar to Ration PDF', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ration PDF', badge: 'API LIVE', sortOrder: 37, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_ration_pdf.php',
+    desc: '12-digit UID se Ration Card PDF link / download nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'ad2rcpdf', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0038', name: 'Aadhaar to Details', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Full Details', badge: 'API LIVE', sortOrder: 38, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_details.php',
+    desc: '12-digit UID se naam, address, mobile aur father name details nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0039', name: 'NPCI Status Check', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Link/3D/link_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'DBT Seeding', badge: 'API LIVE', sortOrder: 39, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/npci.php',
+    desc: '12-digit UID ka NPCI / DBT bank seeding status check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar_number', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
   }
 ];
 
@@ -242,7 +355,10 @@ let D = {
     loginWelcome: 'Welcome back to',
     loginHeading: '👤 Member Login',
     loginSub: 'Apne Customer Account me Login Karein',
-    loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
+    loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund',
+    welcomeEnabled: true,
+    welcomeTitle: 'Welcome to FAST PRINT PORTAL',
+    welcomeMsg: 'Sabhi Instant API aur Manual services LIVE hain. Reject hone par paisa wallet me auto-refund hota hai.'
   }
 };
 
@@ -1115,6 +1231,9 @@ function adminWebSettingsTab() {
       <div><label>Quizella API Key (Fallback)</label><input id="ws_qkey" type="password" value="${esc(S.quizellaApiKey||'')}" placeholder="QuiZella_..."></div>
       <div><label>Telegram Bot Token</label><input id="ws_tgtoken" type="password" value="${esc(S.tgBotToken||'')}" placeholder="123456:ABC-DEF..."></div>
       <div><label>Telegram Chat ID</label><input id="ws_tgchat" value="${esc(S.tgChatId||'')}" placeholder="-1001234567890"></div>
+      <div><label>Customer Welcome Popup</label><select id="ws_wel_on"><option value="1" ${S.welcomeEnabled!==false?'selected':''}>ON (Show on Dashboard)</option><option value="0" ${S.welcomeEnabled===false?'selected':''}>OFF</option></select></div>
+      <div><label>Welcome Popup Title</label><input id="ws_wel_title" value="${esc(S.welcomeTitle||'Welcome to FAST PRINT PORTAL')}"></div>
+      <div style="grid-column:1/-1"><label>Welcome Popup Message</label><textarea id="ws_wel_msg" rows="2">${esc(S.welcomeMsg||'Sabhi Instant API aur Manual services LIVE hain. Reject hone par paisa wallet me auto-refund hota hai.')}</textarea></div>
     </div>
     <button class="btn g" style="margin-top:10px" onclick="adminSaveWebSettings()">💾 Save Website Settings</button>
   </div>`;
@@ -1132,6 +1251,9 @@ async function adminSaveWebSettings() {
   const tgc = ($('#ws_tgchat') && $('#ws_tgchat').value || '').trim();
   if (tkt) D.settings.tgBotToken = tkt;
   if (tgc) D.settings.tgChatId = tgc;
+  D.settings.welcomeEnabled = ($('#ws_wel_on') && $('#ws_wel_on').value) !== '0';
+  D.settings.welcomeTitle = ($('#ws_wel_title') && $('#ws_wel_title').value || '').trim() || 'Welcome to FAST PRINT PORTAL';
+  D.settings.welcomeMsg = ($('#ws_wel_msg') && $('#ws_wel_msg').value || '').trim() || '';
   recordAuditLog('Website Settings', 'Updated');
   await syncRemote(true);
   toast('Saved');
@@ -1216,7 +1338,33 @@ async function adminSendNotification() {
 }
 
 // ==================== CUSTOMER DASHBOARD VIEW ====================
+let welcomeShownSession = false;
+function closeWelcomePopup() {
+  welcomeShownSession = true;
+  const sm = $('#searchModal');
+  if (sm) sm.innerHTML = '';
+}
+function maybeShowWelcomePopup() {
+  if (!me || me.role !== 'customer' || welcomeShownSession) return;
+  const S = D.settings || {};
+  if (S.welcomeEnabled === false) return;
+  welcomeShownSession = true;
+  setTimeout(() => {
+    const sm = $('#searchModal');
+    if (!sm || sm.innerHTML.trim()) return;
+    sm.innerHTML = `
+    <div class="overlay" onclick="if(event.target===this)closeWelcomePopup()">
+      <div class="modal-box" style="max-width:440px;text-align:center">
+        <div style="font-size:38px;margin-bottom:6px">🎉</div>
+        <h3 style="margin-bottom:8px">${esc(S.welcomeTitle || 'Welcome to FAST PRINT PORTAL')}</h3>
+        <p style="font-size:13.5px;color:var(--mut);line-height:1.55;margin-bottom:14px">${esc(S.welcomeMsg || 'Sabhi Instant API aur Manual services LIVE hain.')}</p>
+        <button class="btn g" style="width:100%" onclick="closeWelcomePopup()">Continue to Dashboard →</button>
+      </div>
+    </div>`;
+  }, 60);
+}
 function dashView() {
+  maybeShowWelcomePopup();
   const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
   const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
   const doneCnt = myOrds.filter(o => o.status === 'Completed').length;
@@ -1438,6 +1586,17 @@ async function submitOrder(id) {
   lastSubmitErr = '';
   const btn = $('#sd_submit_btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Processing...'; }
+  const smProc = $('#searchModal');
+  if (smProc) {
+    smProc.innerHTML = `
+    <div class="overlay">
+      <div class="modal-box" style="max-width:400px;text-align:center">
+        <div style="font-size:38px;margin-bottom:8px">⏳</div>
+        <h3>Processing Request...</h3>
+        <p style="font-size:13px;color:var(--mut);margin-top:6px">Kripya rukें, request submit ho rahi hai.</p>
+      </div>
+    </div>`;
+  }
   if (!me) { isSubmitting = false; return toast('Pehle login karein'); }
   const s = D.services.find(x => x.id === id);
   if (!s || s.archived) {
@@ -1572,6 +1731,27 @@ async function submitOrder(id) {
   isSubmitting = false;
   view = 'orders';
   render();
+  if (s.isApi) {
+    const resObj = newOrder.apiResult;
+    const prettyJson = resObj ? esc(JSON.stringify(resObj, null, 2).slice(0, 2400)) : esc(newOrder.errorMsg || 'No response');
+    const smDone = $('#searchModal');
+    if (smDone) {
+      smDone.innerHTML = `
+      <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
+        <div class="modal-box" style="max-width:560px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3>${newOrder.status==='Completed'?'✅ API Response':'❌ API Error / Refunded'} — #${esc(ordId)}</h3>
+            <button class="btn s dark" onclick="$('#searchModal').innerHTML=''">✕</button>
+          </div>
+          <pre class="json-box" style="max-height:320px;overflow:auto">${prettyJson}</pre>
+          <button class="btn g" style="width:100%;margin-top:10px" onclick="$('#searchModal').innerHTML=''">OK</button>
+        </div>
+      </div>`;
+    }
+  } else {
+    const smClear = $('#searchModal');
+    if (smClear) smClear.innerHTML = '';
+  }
 }
 
 function walletView() {
@@ -1636,15 +1816,4 @@ async function startRazorpayPayment() {
 }
 
 function ordersTable(list) {
-  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Result / Reason</th></tr>${list.map(o => {
-    const hasImg = !!o.resultImage;
-    const reasonHtml = o.status === 'Rejected'
-      ? `<span style="color:#dc2626;font-weight:700">${esc(o.rejectReason || o.errorMsg || 'Rejected')}</span>`
-      : hasImg
-        ? `<a href="${o.resultImage}" download="${esc(o.resultFileName || (o.id + '.png'))}" class="btn s g">⬇ Download File</a>`
-        : `<small style="color:var(--mut)">${esc(o.adminNote || '-')}</small>`;
-    return `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${reasonHtml}</td></tr>`;
-  }).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
-}
-
-window.addEventListener('DOMContentLoaded', init);
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price
