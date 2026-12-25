@@ -3001,3 +3001,59 @@ function ordersTable(list) {
 }
 
 window.addEventListener('DOMContentLoaded', init);
+
+// --- ADDITIVE RC PDF / OPEN & DOWNLOAD BUTTON FIX (NO EXISTING CODE CHANGED) ---
+window.PP_ADDONS = window.PP_ADDONS || {};
+window.PP_ADDONS.rcPdf = {
+  extractPdfBase64(order) {
+    const r = order && order.apiResult;
+    if (!r) return '';
+    return r.pdf_base64 || (r.data && r.data.pdf_base64) || '';
+  },
+  extractFilename(order) {
+    const r = order && order.apiResult;
+    return (r && (r.filename || (r.data && r.data.filename))) || ((order && order.id) ? `${order.id}.pdf` : 'document.pdf');
+  },
+  openPdfInNewTab(orderOrId) {
+    const order = typeof orderOrId === 'string'
+      ? (D.orders || []).find(x => x && x.id === orderOrId)
+      : orderOrId;
+    const b64 = this.extractPdfBase64(order);
+    if (!b64) return toast('PDF data nahi mila');
+    try {
+      const clean = String(b64).replace(/^data:application\/pdf;base64,/, '');
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+    } catch (e) {
+      toast('PDF open nahi ho saki');
+    }
+  },
+  downloadPdfById(orderId) {
+    const order = (D.orders || []).find(x => x && x.id === orderId);
+    const b64 = this.extractPdfBase64(order);
+    if (!b64) return toast('PDF data nahi mila');
+    downloadBase64Pdf(b64, this.extractFilename(order));
+  }
+};
+
+// Keep original ordersTable intact and automatically add Open PDF / Download PDF buttons when apiResult has pdf_base64
+const __origOrdersTable = ordersTable;
+ordersTable = function(list) {
+  const html = __origOrdersTable(list);
+  if (!Array.isArray(list) || !list.length) return html;
+  const pdfOrders = list.filter(o => window.PP_ADDONS.rcPdf.extractPdfBase64(o));
+  if (!pdfOrders.length) return html;
+  const btns = pdfOrders.map(o => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #d9e5f5">
+      <span><b>#${esc(o.id)}</b> — ${esc(o.sname)}</span>
+      <span style="display:flex;gap:6px">
+        <button class="btn s" onclick="window.PP_ADDONS.rcPdf.openPdfInNewTab('${esc(o.id)}')">👁️ Open PDF</button>
+        <button class="btn s g" onclick="window.PP_ADDONS.rcPdf.downloadPdfById('${esc(o.id)}')">⬇ Download PDF</button>
+      </span>
+    </div>`).join('');
+  return html + `<div style="margin-top:10px;padding:10px 12px;border:1px solid #bfd3f0;border-radius:12px;background:#f4f8ff"><b>📄 API PDF Downloads</b>${btns}</div>`;
+};
