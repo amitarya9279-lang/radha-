@@ -6,9 +6,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 const DEFAULT_CATEGORIES = [
   { id: 'exam', name: 'LL Exam & Cert', icon: '📜' },
   { id: 'pan', name: 'PAN Card', icon: '💳' },
+  { id: 'vehicle', name: 'Vehicle / RC / DL', icon: '🚗' },
   { id: 'voter', name: 'Voter', icon: '🗳️' },
   { id: 'farmer', name: 'Farmer / DBT', icon: '🌾' },
   { id: 'print', name: 'Print', icon: '🖨️' },
+  { id: 'photo', name: 'Photo', icon: '📸' },
   { id: 'pdf', name: 'PDF', icon: '📄' },
   { id: 'form', name: 'Online Form', icon: '📝' },
   { id: 'manual', name: 'Manual', icon: '🛠️' }
@@ -16,73 +18,239 @@ const DEFAULT_CATEGORIES = [
 
 const SEED_SERVICES = [
   {
-    id: 'SRV0009', name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR', price: 40, discount: 0,
+    id: 'SRV0009',
+    name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR',
+    price: 40, discount: 0, commission: 0,
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
-    cat: 'exam', serverLabel: 'MANUAL VIP', isApi: false, on: true, archived: false,
+    cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
+    premiumDark: true, isApi: false, provider: 'manual',
+    desc: 'Sabse premium service — Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
+    on: true, visCust: true, visStaff: true, archived: false,
     fields: [
-      { label: 'Application Number', type: 'text', placeholder: '5031618526', req: true },
-      { label: 'Password', type: 'password', placeholder: 'AB12CD', req: true },
+      { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
+      { label: 'Password', type: 'password', placeholder: 'JAISE AB12CD', req: true },
       { label: 'Date Of Birth', type: 'text', placeholder: 'DD-MM-YYYY', req: true },
-      { label: 'Photo', type: 'file', req: true }
+      { label: 'State', type: 'dropdown', opts: '-- State chuniye --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true },
+      { label: 'Applicant ki Passport Size Photo', type: 'file', req: true },
+      { label: 'Message', type: 'text', placeholder: 'Admin ko dikhega', req: false }
+    ],
+    instructions: [
+      '9, 10 ya 11 digit ka Application Number sahi dalein.',
+      'SMS me aaya 6 character ka Password dalein.',
+      'Reject hone par poora paisa turant wallet me wapas aa jayega.'
     ]
   },
-  { id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png', cat: 'pan', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/pan_info.php', on: true, archived: false, fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true }] },
-  { id: 'SRV0011', name: 'PAN Apply Correction', price: 150, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png', cat: 'pan', serverLabel: 'MANUAL', isApi: false, on: true, archived: false, fields: [{ label: 'Full Name', type: 'text', req: true }, { label: 'Mobile', type: 'text', req: true }] },
-  { id: 'SRV0012', name: 'PAN Find', price: 30, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png', cat: 'pan', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/pan_find.php', on: true, archived: false, fields: [{ label: 'ID / Reference', param: 'id', type: 'text', req: true }] },
-  { id: 'SRV0013', name: 'PAN Details', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png', cat: 'pan', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/pan_details.php', on: true, archived: false, fields: [{ label: 'PAN Number', param: 'pan', type: 'text', req: true }] },
-  { id: 'SRV0014', name: 'PAN Card Print', price: 10, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png', cat: 'pan', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/pan_print.php', on: true, archived: false, fields: [{ label: 'PAN Number', param: 'pan', type: 'text', req: true }] },
-  { id: 'SRV0015', name: 'Farmer Card PDF', price: 30, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png', cat: 'farmer', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/farmer_card_pdf.php', on: true, archived: false, fields: [{ label: 'Applicant ID', param: 'id', type: 'text', req: true }, { label: 'State', param: 'state', type: 'text', placeholder: 'Bihar', req: true }] },
-  { id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png', cat: 'farmer', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/EshramNumberUpdate.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }, { label: 'DOB', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }, { label: 'Mobile', param: 'mobile', type: 'text', req: true }] },
-  { id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png', cat: 'farmer', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/AadhaarToUanFind.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }, { label: 'DOB', param: 'dob', type: 'text', req: true }] },
-  { id: 'SRV0023', name: 'UAN to e-Shram', price: 25, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png', cat: 'pdf', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/UanToEshramPdf.php', on: true, archived: false, fields: [{ label: 'UAN', param: 'uan', type: 'text', req: true }, { label: 'DOB', param: 'dob', type: 'text', req: true }] },
-  { id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png', cat: 'pdf', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/AadhaarToEshramPdf.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }, { label: 'DOB', param: 'dob', type: 'text', req: true }] },
-  { id: 'SRV0025', name: 'Aadhaar to e-Shram Details', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png', cat: 'farmer', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/AadhaarToEshramDetails.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }, { label: 'DOB', param: 'dob', type: 'text', req: true }] },
-  { id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png', cat: 'farmer', serverLabel: 'GET • Instant API', isApi: true, apiEndpoint: '/api/v1/UanToEshramDetails.php', on: true, archived: false, fields: [{ label: 'UAN', param: 'uan', type: 'text', req: true }, { label: 'DOB', param: 'dob', type: 'text', req: true }] },
-  { id: 'SRV0027', name: 'Ayushman Card Info', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png', cat: 'pdf', serverLabel: 'GET • PM-JAY', isApi: true, apiEndpoint: '/api/v1/AayushmanInfo.php', on: true, archived: false, fields: [{ label: 'ID Type', param: 'id_type', type: 'dropdown', opts: 'ration,aadhaar,abha,pmjay', req: true }, { label: 'Value', param: 'value', type: 'text', req: true }, { label: 'State', param: 'state', type: 'text', placeholder: '10', req: true }] },
-  { id: 'SRV0028', name: 'e-Shram Card PDF', price: 20, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png', cat: 'print', serverLabel: 'GET • UAN', isApi: true, apiEndpoint: '/api/v1/eshram_card_pdf.php', on: true, archived: false, fields: [{ label: 'UAN Number', param: 'uan_no', type: 'text', req: true }] },
-  { id: 'SRV0029', name: 'Voter Mobile Link (Form 8)', price: 2, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png', cat: 'voter', serverLabel: 'GET • Form 8 API', isApi: true, apiEndpoint: '/api/v1/VoterMobileLink.php', on: true, archived: false, fields: [{ label: 'EPIC Number', param: 'epic', type: 'text', placeholder: 'ABC1234567', req: true }, { label: 'Mobile (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }] },
-  { id: 'SRV0030', name: 'Pincode Verification', price: 0.5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Round%20pushpin/3D/round_pushpin_3d.png', cat: 'form', serverLabel: 'GET • PIN Lookup', isApi: true, apiEndpoint: '/api/v1/pincode-verify.php', on: true, archived: false, fields: [{ label: 'PIN Code', param: 'pincode', type: 'text', placeholder: '110001', req: true }] },
-  { id: 'SRV0031', name: 'IFSC Verification', price: 0.5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bank/3D/bank_3d.png', cat: 'manual', serverLabel: 'GET • Bank IFSC', isApi: true, apiEndpoint: '/api/v1/ifsc-verify.php', on: true, archived: false, fields: [{ label: 'IFSC Code', param: 'ifsc', type: 'text', placeholder: 'SBIN0000001', req: true }] },
-  { id: 'SRV0032', name: 'UPI to Full Info', price: 5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Money%20with%20wings/3D/money_with_wings_3d.png', cat: 'manual', serverLabel: 'GET • UPI Lookup', isApi: true, apiEndpoint: '/api/v1/upi_to_full_info.php', on: true, archived: false, fields: [{ label: 'UPI ID', param: 'upi_id', type: 'text', placeholder: 'sampleuser@upi', req: true }] },
-  { id: 'SRV0033', name: 'Mobile to Account Info', price: 7, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png', cat: 'manual', serverLabel: 'GET • Bank/UPI Info', isApi: true, apiEndpoint: '/api/v1/Mobile_To_Account_Info.php', on: true, archived: false, fields: [{ label: 'Mobile Number', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }] },
-  { id: 'SRV0034', name: 'UID to Name Lookup', price: 3, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png', cat: 'form', serverLabel: 'GET • UID Lookup', isApi: true, apiEndpoint: '/api/v1/uid_to_name.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] },
-  { id: 'SRV0035', name: 'Check Aadhaar Validity', price: 0.9, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Check%20mark%20button/3D/check_mark_button_3d.png', cat: 'form', serverLabel: 'GET • Status Check', isApi: true, apiEndpoint: '/api/v1/check_aadhaar_validity.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] },
-  { id: 'SRV0036', name: 'Aadhaar to Ration Details', price: 5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Memo/3D/memo_3d.png', cat: 'farmer', serverLabel: 'GET • Ration Info', isApi: true, apiEndpoint: '/api/v1/aadhar_to_ration.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'adharfamily', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] },
-  { id: 'SRV0037', name: 'Aadhaar to Ration PDF', price: 5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png', cat: 'pdf', serverLabel: 'GET • Ration PDF', isApi: true, apiEndpoint: '/api/v1/aadhar_to_ration_pdf.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'ad2rcpdf', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] },
-  { id: 'SRV0038', name: 'Aadhar to Details', price: 5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ledger/3D/ledger_3d.png', cat: 'print', serverLabel: 'GET • Details', isApi: true, apiEndpoint: '/api/v1/aadhar_to_details.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] },
-  { id: 'SRV0039', name: 'NPCI Seeding Status', price: 5, discount: 0, icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bank/3D/bank_3d.png', cat: 'print', serverLabel: 'GET • NPCI Active', isApi: true, apiEndpoint: '/api/v1/npci.php', on: true, archived: false, fields: [{ label: 'UID Number', param: 'aadhar_number', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }] }
+  {
+    id: 'SRV0010', name: 'PAN Card Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Get Instant API', badge: 'API LIVE', sortOrder: 10, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_info.php',
+    desc: 'Instant name, DOB aur PAN status verify', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true }],
+    instructions: ['5 letters + 4 digits + 1 letter sahi darj karein.', 'API fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0011', name: 'PAN Apply Correction', price: 150, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'EKYC / Form 49A', badge: 'HOT', sortOrder: 11, deliveryTime: 'Fast',
+    isApi: false, provider: 'manual',
+    desc: 'Naya PAN ya Correction apply karein (EKYC / Form 49A)', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Full Name', type: 'text', placeholder: 'Enter Full Name', req: true },
+      { label: 'Gender', type: 'dropdown', opts: 'Male,Female,Other', req: true },
+      { label: 'Mobile Number', type: 'text', placeholder: 'Enter Mobile Number', req: true },
+      { label: 'Email ID', type: 'text', placeholder: 'abc@gmail.com', req: true },
+      { label: 'Application Mode', type: 'dropdown', opts: 'EKYC,Physical', req: true },
+      { label: 'Application Type', type: 'dropdown', opts: 'PAN - Indian Citizen (Form 49A),PAN Correction / Reprint', req: true }
+    ],
+    instructions: ['Poora naam, mobile aur email sahi dalein.', 'Reject hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0012', name: 'PAN Find', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Find PAN Details', badge: 'API LIVE', sortOrder: 12, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_find.php',
+    desc: 'Reference / ID daalein, linked PAN turant milega', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'ID / Reference Number', param: 'id', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
+    instructions: ['Charge sirf PAN milne par kattega.', 'Fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0013', name: 'PAN Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Get PAN Details', badge: 'API LIVE', sortOrder: 13, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_details.php',
+    desc: 'PAN number daalein - naam, pita ka naam, DOB, gender turant', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
+    ],
+    instructions: ['Record na mile to auto-refund.', 'Customer ki sahmati zaroori hai.']
+  },
+  {
+    id: 'SRV0014', name: 'PAN Card Print', price: 10, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Print PAN Card', badge: 'API LIVE', sortOrder: 14, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_print.php',
+    desc: 'PAN number daalein aur apna PAN Card turant print karein', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'Enter PAN Number', req: true }],
+    instructions: ['PAN Number sahi darj karein.', 'Instant PDF / Print download ke liye uplabdh hoga.']
+  },
+  {
+    id: 'SRV0015', name: 'Farmer Card PDF', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 15, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/farmer_card_pdf.php',
+    desc: 'Farmer Card PDF download. Fail hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Applicant / ID Number', param: 'id', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
+      { label: 'Select State', param: 'state', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
+    ],
+    instructions: ['Sahi ID / Reference number aur State chunein.', 'Fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get eShram No.', badge: 'API LIVE', sortOrder: 21, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/EshramNumberUpdate.php',
+    desc: 'Step 1: send=1 se OTP bhejein. Step 2: go=1 aur OTP daal kar mobile update karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Step', param: 'send', type: 'dropdown', opts: '1,0', req: false },
+      { label: 'Verify Step (go=1 for OTP verify)', param: 'go', type: 'dropdown', opts: ',1', req: false },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true },
+      { label: 'New Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true },
+      { label: 'OTP (only when go=1)', param: 'otp', type: 'text', placeholder: 'OTP received on mobile', req: false }
+    ],
+    instructions: ['Step 1 me sirf send=1 chunein (OTP bhejne ke liye).', 'Step 2 me go=1 aur OTP daal kar submit karein.']
+  },
+  {
+    id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Find UAN No.', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToUanFind.php',
+    desc: 'Aadhaar number aur DOB se 12-digit UAN / e-Shram number turant nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD / DD-MM-YYYY)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }
+    ],
+    instructions: ['Sahi 12-digit Aadhaar aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0023', name: 'UAN to e-Shram', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Convert UAN', badge: 'API LIVE', sortOrder: 23, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramPdf.php',
+    desc: '12-digit UAN number aur DOB se photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramPdf.php',
+    desc: 'Aadhaar number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0025', name: 'Aadhaar to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramDetails.php',
+    desc: 'Aadhaar aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 26, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramDetails.php',
+    desc: '12-digit UAN number aur DOB se poori e-Shram profile aur photo nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0027', name: 'Ayushman Card Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'PM-JAY', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AayushmanInfo.php',
+    desc: 'Ration, Aadhaar, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Type', param: 'id_type', type: 'dropdown', opts: 'ration,aadhaar,abha,pmjay', req: true },
+      { label: 'ID / Ration / ABHA / PMJAY Value', param: 'value', type: 'text', placeholder: 'Enter selected ID value', req: true },
+      { label: 'State Code or Name (e.g. 10 or bihar)', param: 'state', type: 'text', placeholder: '10', req: true }
+    ],
+    instructions: ['ID type ke hisaab se value aur state code (jaise Bihar = 10) dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0028', name: 'e-Shram Card PDF', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'UAN', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/eshram_card_pdf.php',
+    desc: 'Sirf 12-digit UAN number se e-Shram Card PDF turant generate karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan_no', type: 'text', placeholder: '123456789012', req: true }
+    ],
+    instructions: ['12-digit UAN number sahi darj karein.', 'API fail hone par auto-refund hoga.']
+  }
 ];
 
 const HUB_TILES = [
-  { id: 'all', label: 'All Services', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png' },
   { id: 'exam', label: 'LL Exam VIP', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
   { id: 'pan', label: 'PAN Card', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png' },
   { id: 'farmer', label: 'Farmer', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png' },
-  { id: 'voter', label: 'Voter', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png' },
+  { id: 'vehicle', label: 'Vehicle', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png' },
   { id: 'print', label: 'Print', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png' },
-  { id: 'pdf', label: 'PDF', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png' }
+  { id: 'pdf', label: 'PDF', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png' },
+  { id: 'all', label: 'All Services', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Sparkles/3D/sparkles_3d.png' }
 ];
 
 const CARD_COLORS = ['#2563eb', '#16a34a', '#f97316', '#7c3aed', '#0891b2', '#db2777'];
 
 let D = {
-  users: [], services: [], orders: [], pays: [], complaints: [], logs: [], notifications: [], walletTxns: [],
+  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [],
   categories: DEFAULT_CATEGORIES.slice(),
-  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1 },
+  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
   settings: {
-    title: 'FAST PRINT PORTAL', sub: 'All Services • One Platform',
-    notice: 'Welcome! Razorpay & UPI Wallet Add LIVE hai. Fail par auto-refund.',
+    title: 'Print Portal',
+    sub: 'All Services • One Platform',
+    notice: 'Welcome! Razorpay Instant Wallet Add ab LIVE hai. Sabhi Instant API aur Manual services working hain.',
     upi: 'merchant@upi',
-    welcomePopupEnabled: true,
-    welcomePopupTitle: 'Welcome to FAST PRINT PORTAL!',
-    welcomePopupMsg: 'Sabhi API aur Manual services live hain. Reject hone par paisa wallet me auto-refund hota hai.'
+    loginTag: 'INDIA - NO 1 PRINT PORTAL',
+    loginWelcome: 'Welcome back to',
+    loginHeading: '👤 Member Login',
+    loginSub: 'Apne Customer Account me Login Karein',
+    loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund'
   }
 };
 
-let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', quizellaReady = false;
-let secretModal = false, selectedService = null, adminTab = 'orders';
-let lastSubmitMsg = '', lastSubmitErr = '', isSubmitting = false, welcomeShownThisSession = false;
-
+let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
+let secretModal = false, selectedService = null, adminTab = 'dashboard', orderFilter = 'All', lastSubmitMsg = '', lastSubmitErr = '', isSubmitting = false;
+let cap = {};
+const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
+newCap();
 const now = () => new Date().toLocaleString('en-IN');
 const rupee = n => '₹' + Number(n || 0).toFixed(2);
 const toast = m => { const t = $('#toast'); if (!t) return; t.textContent = m; t.style.display = 'block'; clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200); };
@@ -93,23 +261,11 @@ function applyTheme() { document.documentElement.classList.toggle('dark', localS
 function toggleTheme() { localStorage.setItem('pp_theme', localStorage.getItem('pp_theme') === 'dark' ? 'light' : 'dark'); applyTheme(); render(); }
 applyTheme();
 
-function saveRoute() {
-  const params = new URLSearchParams({ v: view || 'dash', t: adminTab || 'orders', s: (view === 'service_detail' && selectedService) ? selectedService.id : '' });
-  history.replaceState(null, '', '#' + params.toString());
-}
-function restoreRoute() {
-  const raw = (location.hash || '').replace(/^#/, '');
-  if (!raw) return;
-  const p = new URLSearchParams(raw);
-  if (p.get('t')) adminTab = p.get('t');
-  if (p.get('v')) view = p.get('v');
-  const sid = p.get('s');
-  if (sid && view === 'service_detail') selectedService = (D.services || []).find(s => s.id === sid) || selectedService;
-}
-
 async function hash(p) {
   const t = 'pp:' + p;
-  if (window.crypto && crypto.subtle) return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (window.crypto && crypto.subtle) {
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
   return t;
 }
 
@@ -124,242 +280,1343 @@ function ensureSeedServices() {
 }
 
 function adoptState(data, r) {
-  D = Object.assign({}, D, data || {});
-  D.rev = r;
+  D = data; D.rev = r;
+  if (!Array.isArray(D.users)) D.users = [];
+  if (!Array.isArray(D.services)) D.services = [];
+  if (!Array.isArray(D.orders)) D.orders = [];
+  if (!Array.isArray(D.pays)) D.pays = [];
+  if (!D.logs) D.logs = [];
+  if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
   ensureSeedServices();
-  if (me && me.id) { const found = (D.users || []).find(u => u.id === me.id); if (found) me = found; }
+  if (me) me = D.users.find(u => u.id === me.id) || me;
 }
 
-async function fetchWithTimeout(url, opts = {}, ms = 6000) {
+async function fetchWithTimeout(url, opts = {}, ms = 4000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
-  finally { clearTimeout(t); }
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(t);
+  }
 }
 
-async function syncRemote(push = false, opts = {}) {
+async function syncRemote(push = false) {
   try {
     if (push) {
       try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
-      const res = await fetchWithTimeout('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ baseRev: D.rev || 0, data: D, __adminWalletAdjust: !!opts.adminWalletAdjust }) }, 12000);
+      const res = await fetchWithTimeout('/api/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseRev: D.rev || 0, data: D })
+      }, 12000);
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) return false;
+      if (!res.ok) {
+        return false;
+      }
       if (j.rev) D.rev = j.rev;
       return true;
     }
-    const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 5000);
+    const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 4000);
     const j = await res.json();
-    quizellaReady = !!j.quizellaReady;
+    rzpReady = !!j.rzpReady; quizellaReady = !!j.quizellaReady;
     if (j.data) adoptState(j.data, j.rev);
     return true;
   } catch (e) { return false; }
 }
 
-function openPopupModal(html) { const sm = $('#searchModal'); if (sm) sm.innerHTML = `<div class="overlay" onclick="if(event.target===this)closePopupModal()"><div class="modal-box">${html}</div></div>`; }
-function closePopupModal() { const sm = $('#searchModal'); if (sm) sm.innerHTML = ''; }
-function showSubmitWaitPopup(title, sub) { openPopupModal(`<div style="text-align:center;padding:8px 0"><div style="font-size:42px;margin-bottom:10px">⏳</div><h3>${esc(title)}</h3><p style="font-size:13px;color:var(--mut)">${esc(sub)}</p></div>`); }
-
-function maybeShowWelcomePopup() {
-  if (!me || me.role !== 'customer' || welcomeShownThisSession) return;
-  const S = D.settings || {};
-  if (S.welcomePopupEnabled === false) return;
-  welcomeShownThisSession = true;
-  openPopupModal(`<div style="text-align:center"><div style="font-size:40px;margin-bottom:8px">🎉</div><h3>${esc(S.welcomePopupTitle || 'Welcome!')}</h3><p style="margin:10px 0 14px;color:var(--mut)">${esc(S.welcomePopupMsg || '')}</p><button class="btn g" style="width:100%" onclick="closePopupModal()">Shuru Karein →</button></div>`);
-}
-
 async function init() {
-  restoreRoute();
-  try { const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null'); if (bk && bk.data) adoptState(bk.data, bk.data.rev || 1); } catch (e) {}
+  try {
+    const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
+    if (bk && bk.data && Array.isArray(bk.data.users) && bk.data.users.length) {
+      adoptState(bk.data, bk.data.rev || D.rev || 0);
+    }
+  } catch (e) {}
   ensureSeedServices();
   const sid = sessionStorage.getItem('pp_me');
-  if (sid) me = (D.users || []).find(u => u.id === sid) || { id: sid, role: sessionStorage.getItem('pp_role') || 'customer', name: sessionStorage.getItem('pp_name') || 'Member', wallet: 0 };
-  restoreRoute();
+  if (sid) me = D.users.find(u => u.id === sid) || null;
   render();
   await syncRemote(false);
-  if (sid) { const f = (D.users || []).find(u => u.id === sid); if (f) me = f; }
-  restoreRoute();
+  if (sid) me = D.users.find(u => u.id === sid) || me;
   render();
-  maybeShowWelcomePopup();
 }
 
-function saveSessionUser(u) { me = u; sessionStorage.setItem('pp_me', u.id); sessionStorage.setItem('pp_role', u.role || 'customer'); sessionStorage.setItem('pp_name', u.name || 'Member'); }
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (me) openSearchModal(); }
+  if (e.key === 'Escape') { const sm = $('#searchModal'); if (sm) sm.innerHTML = ''; }
+});
 
-async function custLogin() {
-  const u = ($('#u_name').value || '').trim();
-  const h = await hash($('#u_pass').value || '');
-  await syncRemote(false);
-  const user = (D.users || []).find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
-  if (!user) return toast('Galat login details');
-  saveSessionUser(user); welcomeShownThisSession = false; view = 'dash'; render(); maybeShowWelcomePopup();
+function openSearchModal() {
+  const list = D.services.filter(s => s.on !== false && !s.archived);
+  $('#searchModal').innerHTML = `
+  <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
+    <div class="modal-box">
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="sm_q" placeholder="Yahan service ka naam dhoondhein..." oninput="filterSearchModal(this.value)">
+        <button class="btn s dark" onclick="$('#searchModal').innerHTML=''">✕</button>
+      </div>
+      <div id="sm_list" style="max-height:55vh;overflow-y:auto">
+        ${list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+  setTimeout(() => { const el = $('#sm_q'); if (el) el.focus(); }, 30);
 }
-
-async function custReg() {
-  await syncRemote(false);
-  const n = $('#reg_n').value.trim(), m = $('#reg_m').value.trim(), u = $('#reg_u').value.trim(), p = $('#reg_p').value;
-  if (!n || !m || !u || p.length < 8) return toast('Sabhi field bharein');
-  D.users.push({ id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer', hash: await hash(p), wallet: 0, created: now() });
-  await syncRemote(true); activeTab = 'in'; toast('Account created'); render();
-}
-
-async function secretLogin() {
-  const u = ($('#sec_u').value || '').trim(), rawPass = $('#sec_p').value || '', h = await hash(rawPass);
-  await syncRemote(false);
-  let user = (D.users || []).find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
-  if (!user && !(D.users || []).length && u === 'admin' && rawPass) { user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() }; D.users.push(user); }
-  if (!user) return toast('Galat credentials');
-  saveSessionUser(user); secretModal = false; view = 'dash'; adminTab = 'orders'; render(); await syncRemote(true);
-}
-
-function logout() { me = null; welcomeShownThisSession = false; sessionStorage.clear(); history.replaceState(null, '', location.pathname); render(); }
-
-function authView() {
-  const S = D.settings || {};
-  return `<div class="auth-wrap v4"><div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div><div class="auth-topbar"><div>📍 ${esc(S.title)}</div><button class="auth-home-pill" onclick="location.reload()">🏠 Home</button></div><div class="auth-center"><div class="login-shell-v4"><div class="login-left-v4"><div><div class="login-logo-box">F</div><h1>${esc(S.title)}</h1><p>${esc(S.sub)}</p></div><div class="login-printer-art">🖨️</div><div class="login-stats-v4"><div class="login-stat-v4"><b>20k+</b><small>Members</small></div><div class="login-stat-v4"><b>60k+</b><small>Orders</small></div><div class="login-stat-v4"><b>24×7</b><small>Support</small></div></div></div><div class="login-right-v4"><div class="login-warn-v4">⚠️ Reject hone par paisa wallet me auto-refund hota hai.</div><div class="login-tabs-v4"><button class="${activeTab==='in'?'on':''}" onclick="activeTab='in';render()">+ Login</button><button class="${activeTab==='up'?'on':''}" onclick="activeTab='up';render()">+ Naya Account</button></div>${activeTab==='in'?`<label>Mobile / Username</label><input id="u_name" placeholder="9279871975"><label>Password</label><input id="u_pass" type="password" onkeydown="if(event.key==='Enter')custLogin()"><button class="login-submit-v4" onclick="custLogin()">➔ Login Karein</button>`:`<label>Full Name</label><input id="reg_n"><label>Mobile</label><input id="reg_m"><label>Username</label><input id="reg_u"><label>Password (min 8)</label><input id="reg_p" type="password"><button class="login-submit-v4" style="background:#16a34a" onclick="custReg()">+ Account Banayein</button>`}<div class="login-gateway-v4"><a onclick="secretModal=true;render()">⚡ Admin / Staff Gateway</a></div></div></div></div></div>${secretModal?`<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3>🔐 Master Terminal</h3><label>Username</label><input id="sec_u" value="admin"><label>Password</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`:''}`;
-}
-
-function shell(body) {
-  const isAdmin = me.role === 'admin';
-  return `<div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(D.settings.notice)}</span></div></div><header class="pp-topbar"><div class="pp-brand" onclick="view='dash';activeHub='all';render()"><div class="pp-brand-ico">🖨️</div><div class="pp-brand-txt"><b>${esc(D.settings.title)}</b><small>${esc(D.settings.sub)}</small></div></div><div class="pp-top-actions"><button class="pp-top-btn" onclick="toggleTheme()">🌓 Theme</button><div class="pp-user-pill">👤 ${esc(me.name)}</div></div></header><div class="main-layout"><aside class="left-bar"><button class="sb-dash" onclick="view='dash';render()">${isAdmin?'🎛️ Admin Panel':'⊞ Dashboard'}</button>${!isAdmin?`<div class="sb-wal-card" onclick="view='wallet';render()"><div><small>Balance</small><b>${rupee(me.wallet)}</b></div><span class="sb-wal-add">+ Add</span></div><a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a><a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders</a><a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet</a>`:`<a class="side-menu-link" onclick="view='dash';adminTab='orders';render()">📦 Orders (${(D.orders||[]).filter(o=>o.status==='Pending').length})</a><a class="side-menu-link" onclick="view='dash';adminTab='web_settings';render()">⚙️ Welcome Popup & Settings</a><a class="side-menu-link" onclick="view='cust_preview';render()">👁️ Customer View</a>`}<a class="side-menu-link" onclick="logout()" style="color:#dc2626">🚪 Logout</a><div class="sb-promo-box"><b>Digital India</b><small>Instant API & Manual</small></div></aside><main class="content-area">${body}</main></div><footer class="pp-footer"><span>🛡️ Secure</span><span>⚡ Fast</span><span>🇮🇳 Digital India</span></footer>`;
+function filterSearchModal(q) {
+  const k = (q || '').toLowerCase().trim();
+  const list = D.services.filter(s => s.on !== false && !s.archived && s.name.toLowerCase().includes(k));
+  const box = $('#sm_list');
+  if (box) box.innerHTML = list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('') || '<p style="padding:12px;color:var(--mut);text-align:center">Koi service nahi mili</p>';
 }
 
 function render() {
   const root = $('#root');
   if (!root) return;
-  if (me) saveRoute();
-  if (!me) { root.innerHTML = authView(); return; }
-  let body = dashView();
-  if ((me.role === 'admin' || me.role === 'staff') && view === 'dash') body = adminPanelView();
-  else if (view === 'service_detail') body = serviceDetailView();
-  else if (view === 'orders') body = `<div class="sec-panel"><div class="sec-hdr orders"><span>🕒 Orders</span></div><div style="padding:12px">${ordersTable((D.orders||[]).filter(o => me.role === 'admin' || o.uid === me.id))}</div></div>`;
-  else if (view === 'wallet') body = walletView();
-  root.innerHTML = shell(body);
+  try {
+    root.innerHTML = me ? shell(getViewContent()) : authView();
+  } catch (err) {
+    console.error('Render error:', err);
+    root.innerHTML = `<div class="card" style="max-width:520px;margin:40px auto;text-align:center"><h3>UI Recovery</h3><p style="margin:8px 0">${esc(err && err.message || 'Render issue')}</p><button class="btn g" onclick="location.reload()">Reload</button></div>`;
+  }
 }
 
+function authView() {
+  const S = D.settings || {};
+  const waNum = S.waNumber || S.waLink || '';
+  const hostLabel = window.location.hostname || 'radha-tl7d.onrender.com';
+  return `
+  <div class="auth-wrap v4">
+    <div class="top-notice-bar">
+      <div class="tn-tag">UPDATE</div>
+      <div class="tn-track"><span class="tn-marquee">${esc(S.notice || 'Forgot Password suvidha live hai. Website URL update ke liye official Telegram aur WhatsApp se judein.')}</span></div>
+    </div>
+    <div class="auth-topbar">
+      <div>📍 ${esc((S.title || 'FAST PRINT PORTAL').toUpperCase())}</div>
+      <button class="auth-home-pill" onclick="location.reload()">🏠 Home</button>
+    </div>
+    <div class="auth-center">
+      <div class="login-shell-v4">
+        <div class="login-left-v4">
+          <div>
+            <div class="login-logo-box">${S.logoUrl ? `<img src="${esc(S.logoUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:16px">` : 'F'}</div>
+            <h1>${esc((S.title || 'FAST PRINT PORTAL').toUpperCase())}</h1>
+            <p>${esc(S.sub || 'All Document Services — Voter, RC, DL, PAN, Kisan & Certificates')}</p>
+          </div>
+          <div class="login-printer-art">🖨️</div>
+          <div class="login-stats-v4">
+            <div class="login-stat-v4"><b>${Math.max(20, D.users.filter(u => u.role === 'customer').length)}k+</b><small>Members</small></div>
+            <div class="login-stat-v4"><b>${Math.max(60, D.orders.length)}k+</b><small>Orders</small></div>
+            <div class="login-stat-v4"><b>24×7</b><small>Support</small></div>
+          </div>
+        </div>
+        <div class="login-right-v4">
+          <div class="login-warn-v4">⚠️ Zaroori Soochna: Reject hone par paisa wallet me auto-refund hota hai.</div>
+          <div class="login-tabs-v4">
+            <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">+ Login</button>
+            <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
+          </div>
+          ${activeTab === 'in' ? `
+            <label>Mobile / Username</label>
+            <input id="u_name" placeholder="9279871975">
+            <label>Password</label>
+            <input id="u_pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')custLogin()">
+            <div class="captcha-3d-box">
+              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
+              <input id="u_cap" inputmode="numeric" placeholder="Enter Answer">
+              <button class="btn s dark" onclick="newCap();render()">↻</button>
+            </div>
+            <button class="login-submit-v4" onclick="custLogin()">➔ Login Karein</button>
+          ` : `
+            <label>Full Name</label><input id="reg_n" placeholder="Poora Naam">
+            <label>Mobile</label><input id="reg_m" placeholder="10-digit mobile">
+            <label>Username</label><input id="reg_u" placeholder="Username">
+            <label>Password (min 8)</label><input id="reg_p" type="password" placeholder="Password">
+            <div class="captcha-3d-box">
+              <div class="captcha-math-3d">${cap.a} + ${cap.b} = ?</div>
+              <input id="u_cap" inputmode="numeric" placeholder="Enter Answer">
+              <button class="btn s dark" onclick="newCap();render()">↻</button>
+            </div>
+            <button class="login-submit-v4" style="background:linear-gradient(135deg,#16a34a,#15803d)" onclick="custReg()">+ Naya Account Banayein</button>
+          `}
+          <div class="login-gateway-v4">
+            <a onclick="secretModal=true;render()" style="color:#93c5fd">⚡ System Gateway</a>
+            ${waNum ? ` · <span style="color:#86efac">WA: ${esc(waNum)}</span>` : ` · <span>${esc(hostLabel)}</span>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>${secretDeskView()}`;
+}
+
+function secretDeskView() {
+  if (!secretModal) return '';
+  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
+}
+
+async function custLogin() {
+  const capEl = $('#u_cap');
+  if (!capEl || +capEl.value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
+  const u = ($('#u_name').value || '').trim();
+  const h = await hash($('#u_pass').value || '');
+  if (!D.users.length) {
+    try {
+      const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
+      if (bk && bk.data && Array.isArray(bk.data.users)) D.users = bk.data.users;
+    } catch (e) {}
+  }
+  let user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+  if (!user) {
+    await syncRemote(false);
+    user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+  }
+  if (!user) return toast('Galat login details');
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  view = 'dash';
+  render();
+  syncRemote(false).then(() => { if (me) render(); });
+}
+
+async function custReg() {
+  if (+$('#u_cap').value !== cap.a + cap.b) { newCap(); render(); return toast('Captcha galat hai'); }
+  await syncRemote(false);
+  const n = $('#reg_n').value.trim(), m = $('#reg_m').value.trim(), u = $('#reg_u').value.trim(), p = $('#reg_p').value;
+  if (!n || !m || !u || p.length < 8) return toast('Sabhi field bharein');
+  const nc = { id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer', hash: await hash(p), wallet: 0, created: now() };
+  D.users.push(nc); await syncRemote(true); activeTab = 'in'; toast('Account created'); render();
+}
+
+async function secretLogin() {
+  const u = ($('#sec_u').value || '').trim();
+  const rawPass = $('#sec_p').value || '';
+  const roleSel = ($('#sec_role') && $('#sec_role').value) || 'auto';
+  const h = await hash(rawPass);
+  let user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
+  if (!user) {
+    await syncRemote(false);
+    user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
+  }
+  if (!user && !D.users.length && u === 'admin' && rawPass) {
+    user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
+    D.users.push(user);
+  }
+  if (!user) return toast('Galat admin/staff credentials');
+  if (roleSel !== 'auto' && user.role !== roleSel) return toast(`Yeh account ${user.role} ke liye hai`);
+  me = user;
+  sessionStorage.setItem('pp_me', me.id);
+  secretModal = false;
+  view = 'dash';
+  adminTab = 'orders';
+  render();
+  syncRemote(true);
+}
+
+function logout() { me = null; sessionStorage.removeItem('pp_me'); newCap(); render(); }
+
+function shell(body) {
+  const S = D.settings || {};
+  const isAdmin = me.role === 'admin';
+  const isCust = me.role === 'customer';
+  const panList = D.services.filter(s => !s.archived && s.cat === 'pan');
+  return `
+  <div class="top-notice-bar"><div class="tn-tag">UPDATE</div><div class="tn-track"><span class="tn-marquee">${esc(S.notice)}</span></div></div>
+  <header class="pp-topbar">
+    <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
+      <div class="pp-brand-ico">🖨️</div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : (me.role === 'staff' ? '• STAFF' : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
+    </div>
+    <div class="pp-top-actions">
+      <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
+      <button class="pp-top-btn" onclick="toggleTheme()">🌓 Theme</button>
+      <button class="pp-top-btn" onclick="toast('Support Desk: Portal Notice check karein')">🎧 Support</button>
+      <div class="pp-user-pill">👤 ${esc(me.name)} (${esc(me.id)})</div>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <aside class="left-bar">
+      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : (me.role === 'staff' ? '🧑‍💼 Staff Panel' : '⊞ Dashboard')}</button>
+      ${isCust ? `
+        <div class="sb-wal-card" onclick="view='wallet';render()">
+          <div><small>Balance</small><b>${rupee(me.wallet)}</b></div>
+          <span class="sb-wal-add">+ Add</span>
+        </div>
+      ` : ''}
+
+      ${(isAdmin || me.role === 'staff') ? `
+        <div class="sb-hdr">${isAdmin ? 'ADMIN CONTROL' : 'STAFF DESK'}</div>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending').length})</a>
+        ${isAdmin ? `
+          <a class="side-menu-link ${view==='dash'&&adminTab==='api_svc'?'on':''}" onclick="view='dash';adminTab='api_svc';render()">⚡ Add API & Manual Service</a>
+          <a class="side-menu-link ${view==='dash'&&adminTab==='users'?'on':''}" onclick="view='dash';adminTab='users';render()">👥 Users & Staff (${D.users.length})</a>
+          <a class="side-menu-link ${view==='dash'&&adminTab==='web_settings'?'on':''}" onclick="view='dash';adminTab='web_settings';render()">⚙️ Portal Settings</a>
+          <div class="sb-hdr">PREVIEW</div>
+          <a class="side-menu-link ${view==='cust_preview'?'on':''}" onclick="view='cust_preview';render()">👁️ Customer Dashboard View</a>
+        ` : ''}
+      ` : `
+        <a class="side-menu-link ${view==='dash'?'on':''}" onclick="view='dash';render()">🏠 Dashboard</a>
+        <a class="side-menu-link ${view==='orders'?'on':''}" onclick="view='orders';render()">📋 Orders Queue</a>
+        <a class="side-menu-link ${view==='wallet'?'on':''}" onclick="view='wallet';render()">💳 Wallet / Add Money</a>
+        <div class="sb-hdr">API INSTANT SERVICES</div>
+        <a class="side-menu-link" onclick="activeHub='farmer';view='dash';render()">⚡ e-Shram & UAN <span>›</span></a>
+        <div class="sb-hdr">PAN CARD SERVICES</div>
+        <a class="side-menu-link pan-hl" onclick="activeHub='pan';view='dash';render()">💳 PAN Services <span>›</span></a>
+        ${panList.map(s => `<div class="side-sub-link" onclick="openServiceDetail('${s.id}')">→ ${esc(s.name)}</div>`).join('')}
+        <a class="side-menu-link" onclick="view='orders';render()" style="margin-top:6px">💬 Complaints</a>
+        <a class="side-menu-link" onclick="view='wallet';render()">🔑 Profile / Password</a>
+      `}
+
+      <a class="side-menu-link" onclick="logout()" style="color:#dc2626">🚪 Logout</a>
+
+      <div class="sb-promo-box">
+        <b>Digital India<br>Digital Seva</b>
+        <small>Har Service Ab<br>Aapke Paas</small>
+      </div>
+    </aside>
+    <main class="content-area">${body}</main>
+  </div>
+
+  <footer class="pp-footer">
+    <span>🛡️ Secure Payment</span>
+    <span>🎧 24×7 Support</span>
+    <span>⚡ Fast Service</span>
+    <span>🇮🇳 Digital India</span>
+  </footer>`;
+}
+
+function getViewContent() {
+  if ((me.role === 'admin' || me.role === 'staff') && view === 'dash') return adminPanelView();
+  if (view === 'cust_preview') return dashView();
+  if (view === 'service_detail') return serviceDetailView();
+  if (view === 'orders') {
+    const myN = (D.notifications||[]).filter(n => n.uid === me.id || n.uid === 'ALL').slice(0, 5);
+    return `${lastSubmitErr ? `<div class="svc-err-box">❌ ${esc(lastSubmitErr)}</div>` : ''}${lastSubmitMsg ? `<div class="svc-ok-box">✅ ${esc(lastSubmitMsg)}</div>` : ''}${myN.length ? `<div class="card" style="margin-bottom:12px"><h4>🔔 Notifications</h4>${myN.map(n=>`<div style="padding:4px 0;font-size:12.5px"><b>${esc(n.title)}:</b> ${esc(n.msg)} <small style="color:var(--mut)">(${esc(n.t)})</small></div>`).join('')}</div>` : ''}<div class="sec-panel"><div class="sec-hdr orders"><span>🕒 All Orders</span></div><div style="padding:12px">${ordersTable(D.orders.filter(o => me.role === 'admin' || o.uid === me.id))}</div></div>`;
+  }
+  if (view === 'wallet') return walletView();
+  return dashView();
+}
+
+// ==================== DEDICATED ADMIN PANEL (ALL 12 MODULES) ====================
+function adminPanelView() {
+  const users = D.users || [];
+  const orders = D.orders || [];
+  const pays = D.pays || [];
+  const complaints = D.complaints || [];
+  const apiServices = D.services.filter(s => !s.archived && !!s.isApi);
+  const manualServices = D.services.filter(s => !s.archived && !s.isApi);
+  const pendingOrds = orders.filter(o => o.status === 'Pending' || o.status === 'Processing');
+  const totalRev = orders.filter(o => o.status === 'Completed').reduce((a, b) => a + Number(b.price || 0), 0);
+  const unreadNotifs = (D.notifications || []).filter(n => !n.read).length;
+
+  const tabs = [
+    ['dashboard', '1. Dashboard'],
+    ['api_svc', `2. API Services (${apiServices.length})`],
+    ['manual_svc', `3. Manual Services (${manualServices.length})`],
+    ['orders', `4. Orders (${orders.length})`],
+    ['users', `5. Users (${users.length})`],
+    ['wallet', '6. Wallet'],
+    ['payments', `7. Payments (${pays.filter(p=>p.status==='Pending').length})`],
+    ['complaints', `8. Complaints (${complaints.filter(c=>c.status==='Open').length})`],
+    ['web_settings', '9. Website Settings'],
+    ['admin_settings', '10. Admin Settings'],
+    ['reports', '11. Reports'],
+    ['backup', '12. Backup & Logs']
+  ];
+
+  return `
+  <div class="admin-notif-bar">
+    <span>🔔 User Notifications Queue: <b>${unreadNotifs}</b> unread · API Status: <b>${quizellaReady ? 'ONLINE' : 'ENV CHECK'}</b></span>
+    <button class="btn s" onclick="adminSendNotification()">✉ Send User Notification</button>
+  </div>
+
+  <div class="stat-grid-4">
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">👥</div><div><small>Total Users</small><b>${users.length}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${orders.length}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Revenue</small><b>${rupee(totalRev)}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending Orders</small><b>${pendingOrds.length}</b></div></div>
+  </div>
+
+  <div class="admin-tabs">
+    ${tabs.map(([id, lbl]) => `<button class="admin-tab-btn ${adminTab===id?'on':''}" onclick="adminTab='${id}';render()">${lbl}</button>`).join('')}
+  </div>
+
+  ${adminTab === 'dashboard' ? adminDashboardTab(users, orders, apiServices, manualServices) : ''}
+  ${adminTab === 'api_svc' ? adminApiServicesTab(apiServices) : ''}
+  ${adminTab === 'manual_svc' ? adminManualServicesTab(manualServices) : ''}
+  ${adminTab === 'orders' ? adminOrdersTab() : ''}
+  ${adminTab === 'users' ? adminUsersTab() : ''}
+  ${adminTab === 'wallet' ? adminWalletTab() : ''}
+  ${adminTab === 'payments' ? adminPaymentsTab() : ''}
+  ${adminTab === 'complaints' ? adminComplaintsTab() : ''}
+  ${adminTab === 'web_settings' ? adminWebSettingsTab() : ''}
+  ${adminTab === 'admin_settings' ? adminAdminSettingsTab() : ''}
+  ${adminTab === 'reports' ? adminReportsTab() : ''}
+  ${adminTab === 'backup' ? adminBackupTab() : ''}
+  `;
+}
+
+function adminDashboardTab(users, orders, apiServices, manualServices) {
+  return `
+  <div class="admin-grid-2">
+    <div class="card">
+      <h3 style="margin-bottom:8px">⚡ Quick Service ON/OFF Control</h3>
+      <div class="tw"><table><tr><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Toggle</th></tr>
+        ${D.services.filter(s=>!s.archived).slice(0,12).map(s => `<tr>
+          <td><b>${esc(s.name)}</b></td><td>${s.isApi?'API':'Manual'}</td><td>${rupee(s.price)}</td>
+          <td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'OFF'}</span></td>
+          <td><button class="btn s ${s.on!==false?'r':'g'}" onclick="adminToggleServiceOn('${s.id}')">${s.on!==false?'OFF':'ON'}</button></td>
+        </tr>`).join('')}
+      </table></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:8px">🕒 Latest Orders</h3>
+      <div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th></tr>
+        ${orders.slice(0,10).map(o => `<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">No orders</td></tr>'}
+      </table></div>
+    </div>
+  </div>`;
+}
+
+function adminApiServicesTab(apiServices) {
+  const catOpts = (D.categories || DEFAULT_CATEGORIES).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  return `
+  <div class="admin-split-2">
+    <div class="admin-col-card">
+      <div class="admin-col-hdr api"><span>⚡ Add API Service (JSON Docs Paste)</span><span>API Column</span></div>
+      <div class="admin-col-body">
+        <label>Quizella JSON Docs Paste Karein</label>
+        <textarea id="adm_api_json" class="json-box" placeholder='{"method":"GET","service_code":"rc_pdf","parameters":[{"name":"rc","required":true}],"request_url":"https://quizella.org/api/v1/rc.php"}'></textarea>
+        <div class="admin-grid-2" style="margin-top:8px">
+          <div><label>Name Override</label><input id="adm_api_name" placeholder="Auto"></div>
+          <div><label>Price (₹)</label><input id="adm_api_price" type="number" value="20"></div>
+          <div><label>Category</label><select id="adm_api_cat">${catOpts}</select></div>
+          <div><label>Endpoint Override</label><input id="adm_api_ep" placeholder="/api/v1/..."></div>
+        </div>
+        <button class="btn g" style="width:100%;margin-top:10px" onclick="adminAddApiFromJson()">⚡ Add API Service</button>
+      </div>
+    </div>
+    <div class="admin-col-card">
+      <div class="admin-col-hdr api"><span>⚡ API Services List (${apiServices.length})</span><span>Status: ${quizellaReady?'LIVE':'CHECK ENV'}</span></div>
+      <div class="tw"><table><tr><th>ID</th><th>Name</th><th>Price</th><th>ON/OFF</th><th>Actions</th></tr>
+        ${apiServices.map(s => `<tr>
+          <td>${s.id}</td><td><b>${esc(s.name)}</b><br><small style="color:var(--mut)">${esc(s.apiEndpoint||'')}</small></td>
+          <td>${rupee(s.price)}</td>
+          <td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'OFF'}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn s ${s.on!==false?'r':'g'}" onclick="adminToggleServiceOn('${s.id}')">${s.on!==false?'OFF':'ON'}</button>
+            <button class="btn s o" onclick="adminEditService('${s.id}')">Edit</button>
+            <button class="btn s r" onclick="adminDeleteService('${s.id}')">✕</button>
+          </td>
+        </tr>`).join('')}
+      </table></div>
+    </div>
+  </div>`;
+}
+
+function adminManualServicesTab(manualServices) {
+  const catOpts = (D.categories || DEFAULT_CATEGORIES).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  return `
+  <div class="admin-split-2">
+    <div class="admin-col-card">
+      <div class="admin-col-hdr manual"><span>🛠️ Add Manual Service</span><span>Manual Column</span></div>
+      <div class="admin-col-body">
+        <label>Service Name *</label><input id="adm_man_name" placeholder="e.g. Voter Card Print">
+        <div class="admin-grid-2">
+          <div><label>Price (₹)</label><input id="adm_man_price" type="number" value="50"></div>
+          <div><label>Category</label><select id="adm_man_cat">${catOpts}</select></div>
+        </div>
+        <label>Fields (comma separated)</label><input id="adm_man_fields" placeholder="Full Name, Mobile Number">
+        <label>Description</label><input id="adm_man_desc" placeholder="Short description">
+        <button class="btn" style="width:100%;margin-top:10px;background:#7c3aed" onclick="adminAddManualService()">🛠️ Add Manual Service</button>
+      </div>
+    </div>
+    <div class="admin-col-card">
+      <div class="admin-col-hdr manual"><span>🛠️ Manual Services List (${manualServices.length})</span></div>
+      <div class="tw"><table><tr><th>ID</th><th>Name</th><th>Price</th><th>ON/OFF</th><th>Actions</th></tr>
+        ${manualServices.map(s => `<tr>
+          <td>${s.id}</td><td><b>${esc(s.name)}</b></td><td>${rupee(s.price)}</td>
+          <td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'OFF'}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn s ${s.on!==false?'r':'g'}" onclick="adminToggleServiceOn('${s.id}')">${s.on!==false?'OFF':'ON'}</button>
+            <button class="btn s o" onclick="adminEditService('${s.id}')">Edit</button>
+            <button class="btn s r" onclick="adminDeleteService('${s.id}')">✕</button>
+          </td>
+        </tr>`).join('')}
+      </table></div>
+    </div>
+  </div>`;
+}
+
+async function adminToggleServiceOn(id) {
+  await syncRemote(false);
+  const s = D.services.find(x => x.id === id);
+  if (!s) return;
+  s.on = s.on === false ? true : false;
+  recordAuditLog('Service Toggle', `${s.name} -> ${s.on ? 'ON' : 'OFF'}`);
+  await syncRemote(true);
+  toast(`${s.name}: ${s.on ? 'ON' : 'OFF'}`);
+  render();
+}
+
+async function adminEditService(id) {
+  const s = D.services.find(x => x.id === id);
+  if (!s) return;
+  const name = prompt('Service Name:', s.name);
+  if (name === null) return;
+  const price = prompt('Price (₹):', s.price);
+  if (price === null) return;
+  s.name = name.trim() || s.name;
+  s.price = Math.max(0, Number(price || 0));
+  recordAuditLog('Service Edit', `${s.id} -> ${s.name} (₹${s.price})`);
+  await syncRemote(true);
+  toast('Service updated');
+  render();
+}
+
+async function adminAddApiFromJson() {
+  const raw = ($('#adm_api_json').value || '').trim();
+  const epOverride = ($('#adm_api_ep').value || '').trim();
+  let doc = {};
+  if (raw) {
+    try { doc = JSON.parse(raw); } catch (e) { return toast('Invalid JSON format'); }
+  }
+  let endpoint = epOverride;
+  if (!endpoint && doc.request_url) {
+    try { endpoint = new URL(doc.request_url).pathname; } catch (e) { endpoint = String(doc.request_url).split('?')[0]; }
+  } else if (!endpoint && doc.endpoint) {
+    endpoint = doc.endpoint;
+  }
+  if (!endpoint) return toast('Endpoint ya request_url zaroori hai');
+
+  const rawCode = String(doc.service_code || 'API Service').replace(/[_-]+/g, ' ');
+  const name = ($('#adm_api_name').value || '').trim() || rawCode.replace(/\b\w/g, c => c.toUpperCase());
+  const price = Number($('#adm_api_price').value || 20);
+  const cat = $('#adm_api_cat').value || 'manual';
+  const fields = (Array.isArray(doc.parameters) ? doc.parameters : [])
+    .filter(p => p && p.name && String(p.name).toLowerCase() !== 'api_key')
+    .map(p => ({ label: String(p.desc || p.name).slice(0, 48), param: String(p.name), type: 'text', placeholder: String(p.value || p.name), req: !!p.required }));
+
+  D.services.push({
+    id: nextId('SRV', 4), name, price, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Zap/3D/zap_3d.png',
+    cat, placement: 'main', serverLabel: 'Quizella Instant API', badge: 'API LIVE', sortOrder: 50, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: endpoint, desc: `${name} — instant API service.`,
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: fields.length ? fields : [{ label: 'Input Value', param: 'value', type: 'text', placeholder: 'Enter value', req: true }],
+    instructions: ['Sahi details darj karein.', 'API fail hone par auto-refund hoga.']
+  });
+  recordAuditLog('API Add', `${name} (${endpoint})`);
+  await syncRemote(true);
+  toast(`API Service added: ${name}`);
+  render();
+}
+
+async function adminAddManualService() {
+  const name = ($('#adm_man_name').value || '').trim();
+  if (!name) return toast('Service name zaroori hai');
+  const price = Number($('#adm_man_price').value || 0);
+  const cat = $('#adm_man_cat').value || 'manual';
+  const desc = ($('#adm_man_desc').value || '').trim() || 'Manual processing service';
+  const fieldNames = ($('#adm_man_fields').value || 'Full Name, Mobile Number').split(',').map(x => x.trim()).filter(Boolean);
+  D.services.push({
+    id: nextId('SRV', 4), name, price, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat, placement: 'main', serverLabel: 'Manual / Staff Team', badge: 'MANUAL', sortOrder: 60, deliveryTime: 'Fast',
+    isApi: false, provider: 'manual', desc, on: true, visCust: true, visStaff: true, archived: false,
+    fields: fieldNames.map(lbl => ({ label: lbl, type: 'text', placeholder: `Enter ${lbl}`, req: true })),
+    instructions: ['Sahi details darj karein.', 'Reject hone par paisa wallet me wapas hoga.']
+  });
+  recordAuditLog('Manual Add', `${name} (₹${price})`);
+  await syncRemote(true);
+  toast(`Manual Service added: ${name}`);
+  render();
+}
+
+async function adminDeleteService(id) {
+  if (!confirm('Delete service?')) return;
+  D.services = D.services.filter(x => x.id !== id);
+  recordAuditLog('Service Delete', id);
+  await syncRemote(true);
+  toast('Deleted');
+  render();
+}
+
+let activeOrderModalId = null;
+
+function adminOrdersTab() {
+  const filters = ['All', 'Pending', 'Processing', 'Completed', 'Rejected'];
+  const list = (D.orders || []).filter(o => orderFilter === 'All' || o.status === orderFilter);
+  return `
+  <div class="sec-panel">
+    <div class="sec-hdr orders"><span>📦 Orders Management (${list.length})</span></div>
+    <div style="padding:10px;display:flex;gap:6px;flex-wrap:wrap">
+      ${filters.map(f => `<button class="admin-tab-btn ${orderFilter===f?'on':''}" onclick="orderFilter='${f}';render()">${f}</button>`).join('')}
+    </div>
+    <div class="tw"><table>
+      <tr><th>ID</th><th>User</th><th>Service</th><th>Customer Data</th><th>Price</th><th>Status</th><th>Note / Proof</th><th>Action</th></tr>
+      ${list.map(o => {
+        const fd = o.formData || {};
+        const pairs = Object.entries(fd).filter(([k,v]) => typeof v === 'string' && !v.startsWith('data:')).slice(0,2);
+        const summary = pairs.map(([k,v]) => `${k}: ${v}`).join(' · ') || o.id;
+        return `<tr>
+          <td><b>#${esc(o.id)}</b></td>
+          <td>${esc(o.uname)}</td>
+          <td><b>${esc(o.sname)}</b><br><small style="color:var(--mut)">${o.isApi?'⚡ API':'🛠️ Manual'}</small></td>
+          <td style="max-width:220px"><small>${esc(summary.slice(0,70))}</small><br><button class="btn s dark" onclick="openOrderActionModal('${o.id}','view')">👁️ Data</button></td>
+          <td>${rupee(o.price)}</td>
+          <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+          <td><small style="color:${o.status==='Rejected'?'#dc2626':'#16a34a'}">${esc(o.rejectReason || o.errorMsg || (o.resultImage ? '📎 File Attached' : '-'))}</small></td>
+          <td style="white-space:nowrap">
+            <button class="btn s" onclick="adminOrderStatus('${o.id}','Processing')">Processing</button>
+            <button class="btn s g" onclick="openOrderActionModal('${o.id}','complete')">✓ Success + File</button>
+            <button class="btn s r" onclick="openOrderActionModal('${o.id}','reject')">✕ Reject</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="text-align:center">No orders</td></tr>'}
+    </table></div>
+  </div>${orderActionModalView()}`;
+}
+
+function openOrderActionModal(id, mode) {
+  activeOrderModalId = id;
+  const sm = $('#searchModal');
+  const o = (D.orders || []).find(x => x.id === id);
+  if (!o || !sm) return;
+  const rows = Object.entries(o.formData || {}).map(([k, v]) => {
+    const isImg = typeof v === 'string' && v.startsWith('data:image');
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(k)}:</b> ${isImg ? `<br><img src="${v}" style="max-width:180px;border-radius:8px;margin-top:4px">` : `<span>${esc(String(v))}</span>`}</div>`;
+  }).join('') || '<p>No form data</p>';
+
+  sm.innerHTML = `
+  <div class="overlay" onclick="if(event.target===this){activeOrderModalId=null;sm.innerHTML=''}">
+    <div class="modal-box" style="max-width:520px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3>Order #${esc(o.id)} — ${esc(o.sname)}</h3>
+        <button class="btn s dark" onclick="activeOrderModalId=null;$('#searchModal').innerHTML=''">✕</button>
+      </div>
+      <div style="max-height:240px;overflow-y:auto;margin-bottom:12px">${rows}</div>
+      ${mode === 'complete' ? `
+        <label>Success Result Image / PDF Upload (Customer ko milega)</label>
+        <input id="ord_res_file" type="file" accept=".jpg,.jpeg,.png,.pdf">
+        <label>Remark / Note (Optional)</label>
+        <input id="ord_res_note" placeholder="Document ready / verified">
+        <button class="btn g" style="width:100%;margin-top:10px" onclick="saveOrderSuccessWithFile('${esc(o.id)}')">✅ Mark Completed & Send to Customer</button>
+      ` : mode === 'reject' ? `
+        <label>Reject Reason (Customer ko dikhega + Auto Refund)</label>
+        <textarea id="ord_rej_reason" placeholder="Jaise: Photo clear nahi hai ya Application No galat hai"></textarea>
+        <button class="btn r" style="width:100%;margin-top:10px" onclick="saveOrderRejectReason('${esc(o.id)}')">✕ Reject Order & Refund Wallet</button>
+      ` : `
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn s g" onclick="openOrderActionModal('${esc(o.id)}','complete')">✓ Success + File</button>
+          <button class="btn s r" onclick="openOrderActionModal('${esc(o.id)}','reject')">✕ Reject</button>
+        </div>
+      `}
+    </div>
+  </div>`;
+}
+
+function orderActionModalView() { return ''; }
+
+async function saveOrderSuccessWithFile(id) {
+  const inp = $('#ord_res_file');
+  const note = ($('#ord_res_note') && $('#ord_res_note').value || '').trim();
+  let fileData = '', fileName = '';
+  if (inp && inp.files && inp.files[0]) {
+    const f = inp.files[0];
+    fileName = f.name;
+    fileData = await new Promise(r => {
+      const fr = new FileReader();
+      fr.onload = () => r(fr.result);
+      fr.onerror = () => r('');
+      fr.readAsDataURL(f);
+    });
+  }
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  o.status = 'Completed';
+  if (fileData) { o.resultImage = fileData; o.resultFileName = fileName || 'result.png'; }
+  if (note) o.adminNote = note;
+  pushUserNotification(o.uid, `Order #${id} Completed`, `Aapka order #${id} (${o.sname}) complete ho gaya hai.${fileData ? ' File attach kar di gayi hai.' : ''}`, 'success');
+  recordAuditLog('Order Complete', `#${id} ${fileName || ''}`);
+  sendTgAlert(`✅ <b>Order #${id} Completed</b>\nService: ${o.sname}\nUser: ${o.uname}${fileName ? '\nFile: ' + fileName : ''}`);
+  await syncRemote(true);
+  $('#searchModal').innerHTML = '';
+  toast(`Order #${id} Completed`);
+  render();
+}
+
+async function saveOrderRejectReason(id) {
+  const reason = ($('#ord_rej_reason') && $('#ord_rej_reason').value || '').trim() || 'Rejected by Admin/Staff';
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  if (o.status !== 'Rejected') {
+    const u = D.users.find(x => x.id === o.uid);
+    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
+  }
+  o.status = 'Rejected';
+  o.rejectReason = reason;
+  pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
+  recordAuditLog('Order Reject', `#${id}: ${reason}`);
+  sendTgAlert(`❌ <b>Order #${id} Rejected & Refunded</b>\nService: ${o.sname}\nUser: ${o.uname}\nReason: ${reason}`);
+  await syncRemote(true);
+  $('#searchModal').innerHTML = '';
+  toast(`Order #${id} Rejected & Refunded`);
+  render();
+}
+
+async function adminOrderStatus(id, status) {
+  await syncRemote(false);
+  const o = D.orders.find(x => x.id === id);
+  if (!o) return;
+  if (status === 'Rejected' && o.status !== 'Rejected') {
+    const u = D.users.find(x => x.id === o.uid);
+    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
+  }
+  o.status = status;
+  pushUserNotification(o.uid, `Order #${id} ${status}`, `Aapke order #${id} (${o.sname}) ka status ${status} ho gaya hai.`, status === 'Completed' ? 'success' : 'info');
+  recordAuditLog('Order Status', `#${id} -> ${status}`);
+  await syncRemote(true);
+  toast(`Order #${id} → ${status}`);
+  render();
+}
+
+
+async function adminCreateStaff() {
+  const name = ($('#stf_name').value || '').trim();
+  const u = ($('#stf_u').value || '').trim();
+  const p = ($('#stf_p').value || '');
+  if (!name || !u || p.length < 6) return toast('Name, username aur min 6-char password dalein');
+  await syncRemote(false);
+  if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
+  const stf = { id: nextId('STF', 4), u, name, role: 'staff', hash: await hash(p), wallet: 0, created: now() };
+  D.users.push(stf);
+  recordAuditLog('Create Staff', `${stf.id} (${u})`);
+  await syncRemote(true);
+  toast(`Staff ID created: ${u}`);
+  render();
+}
+
+function adminUsersTab() {
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <h3>🧑‍💼 Create Staff ID</h3>
+    <div class="admin-grid-3">
+      <div><label>Staff Name *</label><input id="stf_name" placeholder="Staff Name"></div>
+      <div><label>Username *</label><input id="stf_u" placeholder="staff1"></div>
+      <div><label>Password (min 6) *</label><input id="stf_p" type="password" placeholder="Password"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="adminCreateStaff()">+ Create Staff Account</button>
+  </div>
+  <div class="sec-panel"><div class="sec-hdr api"><span>👥 Users & Staff Management (${D.users.length})</span></div><div class="tw"><table>
+    <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Role</th><th>Wallet</th><th>Status</th><th>Action</th></tr>
+    ${D.users.map(u => `<tr>
+      <td>${esc(u.id)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.u)}</td><td>${esc(u.mobile||'-')}</td><td>${esc(u.role)}</td>
+      <td><b>${rupee(u.wallet)}</b></td><td><span class="tag ${u.locked?'OFF':'ON'}">${u.locked?'Blocked':'Active'}</span></td>
+      <td><button class="btn s ${u.locked?'g':'r'}" onclick="adminToggleUserLock('${u.id}')">${u.locked?'Unblock':'Block'}</button></td>
+    </tr>`).join('')}
+  </table></div></div>`;
+}
+
+async function adminToggleUserLock(uid) {
+  await syncRemote(false);
+  const u = D.users.find(x => x.id === uid);
+  if (!u) return;
+  u.locked = !u.locked;
+  recordAuditLog('User Lock', `${uid} -> ${u.locked?'Blocked':'Active'}`);
+  await syncRemote(true);
+  render();
+}
+
+function adminWalletTab() {
+  const txns = D.walletTxns || [];
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <h3>💳 Wallet Add / Deduct</h3>
+    <div class="admin-grid-3">
+      <div><label>User ID or Username</label><input id="aw_uid" placeholder="CUS0001"></div>
+      <div><label>Amount (₹)</label><input id="aw_amt" type="number" min="1" placeholder="100"></div>
+      <div><label>Reason</label><input id="aw_reason" placeholder="Admin adjustment"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn g" onclick="adminWalletAdjust(1)">+ Add Balance</button>
+      <button class="btn r" onclick="adminWalletAdjust(-1)">- Deduct Balance</button>
+    </div>
+  </div>
+  <div class="card"><h3>Transaction History (${txns.length})</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amount</th><th>Reason</th></tr>
+    ${txns.slice(0,30).map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.uid)}</td><td>${esc(t.type)}</td><td>${rupee(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')||'<tr><td colspan="5">No transactions</td></tr>'}
+  </table></div></div>`;
+}
+
+async function adminWalletAdjust(dir) {
+  const key = ($('#aw_uid').value || '').trim();
+  const amt = Math.abs(Number($('#aw_amt').value || 0));
+  const reason = ($('#aw_reason').value || '').trim() || (dir > 0 ? 'Admin Credit' : 'Admin Debit');
+  if (!key || !amt) return toast('User aur amount dalein');
+  await syncRemote(false);
+  const u = D.users.find(x => x.id === key || x.u === key);
+  if (!u) return toast('User nahi mila');
+  u.wallet = Math.max(0, Number(u.wallet || 0) + dir * amt);
+  if (!Array.isArray(D.walletTxns)) D.walletTxns = [];
+  D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: u.id, uname: u.u, type: dir > 0 ? 'Credit' : 'Debit', amt, reason, t: now() });
+  pushUserNotification(u.id, 'Wallet Update', `${dir>0?'+':'-'}${rupee(amt)} (${reason})`, 'info');
+  recordAuditLog('Wallet', `${u.id} ${dir>0?'+':'-'}${amt}`);
+  await syncRemote(true);
+  toast('Wallet updated');
+  render();
+}
+
+function adminPaymentsTab() {
+  const pays = D.pays || [];
+  return `<div class="card"><h3>💰 Payment Requests & History (${pays.length})</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amount</th><th>UTR / Ref</th><th>Status</th><th>Action</th></tr>
+    ${pays.map(p=>`<tr><td>${esc(p.id)}</td><td>${esc(p.uname)}</td><td>${rupee(p.amt)}</td><td>${esc(p.utr||'')}</td><td><span class="tag ${esc(p.status)}">${esc(p.status)}</span></td>
+      <td>${p.status==='Pending'?`<button class="btn s g" onclick="adminVerifyPay('${p.id}',1)">Approve</button> <button class="btn s r" onclick="adminVerifyPay('${p.id}',0)">Reject</button>`:'-'}</td>
+    </tr>`).join('')||'<tr><td colspan="6">No payments</td></tr>'}
+  </table></div></div>`;
+}
+
+async function adminVerifyPay(id, ok) {
+  await syncRemote(false);
+  const p = (D.pays || []).find(x => x.id === id);
+  if (!p || p.status !== 'Pending') return;
+  if (ok) {
+    const u = D.users.find(x => x.id === p.uid);
+    if (u) u.wallet = Number(u.wallet || 0) + Number(p.amt || 0);
+    p.status = 'Completed';
+    pushUserNotification(p.uid, 'Payment Approved', `₹${p.amt} aapke wallet me add ho gaya hai.`, 'success');
+  } else {
+    p.status = 'Rejected';
+    pushUserNotification(p.uid, 'Payment Rejected', `Payment #${id} reject ho gaya hai.`, 'error');
+  }
+  recordAuditLog('Payment', `${id} -> ${p.status}`);
+  await syncRemote(true);
+  render();
+}
+
+function adminComplaintsTab() {
+  const list = D.complaints || [];
+  return `<div class="card"><h3>🎧 Complaints (${list.length})</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Subject</th><th>Reply</th><th>Status</th><th>Action</th></tr>
+    ${list.map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.uname)}</td><td>${esc(c.msg||'')}</td><td>${esc(c.reply||'-')}</td><td><span class="tag ${esc(c.status)}">${esc(c.status)}</span></td>
+      <td><button class="btn s" onclick="adminReplyComplaint('${c.id}')">Reply & Resolve</button></td>
+    </tr>`).join('')||'<tr><td colspan="6">No complaints</td></tr>'}
+  </table></div></div>`;
+}
+
+async function adminReplyComplaint(id) {
+  const reply = prompt('Reply likhein:');
+  if (reply === null) return;
+  await syncRemote(false);
+  const c = (D.complaints || []).find(x => x.id === id);
+  if (!c) return;
+  c.reply = reply;
+  c.status = 'Resolved';
+  pushUserNotification(c.uid, 'Complaint Resolved', `Reply: ${reply}`, 'info');
+  recordAuditLog('Complaint', `${id} resolved`);
+  await syncRemote(true);
+  render();
+}
+
+function adminWebSettingsTab() {
+  const S = D.settings || {};
+  return `<div class="card"><h3>🌐 Website Settings</h3>
+    <div class="admin-grid-2">
+      <div><label>Website Name</label><input id="ws_title" value="${esc(S.title||'')}"></div>
+      <div><label>Logo URL</label><input id="ws_logo" value="${esc(S.logoUrl||'')}"></div>
+      <div><label>WhatsApp Number</label><input id="ws_wa" value="${esc(S.waNumber||'')}"></div>
+      <div><label>Top Notice</label><input id="ws_notice" value="${esc(S.notice||'')}"></div>
+      <div><label>Quizella API Key (Fallback)</label><input id="ws_qkey" type="password" value="${esc(S.quizellaApiKey||'')}" placeholder="QuiZella_..."></div>
+      <div><label>Telegram Bot Token</label><input id="ws_tgtoken" type="password" value="${esc(S.tgBotToken||'')}" placeholder="123456:ABC-DEF..."></div>
+      <div><label>Telegram Chat ID</label><input id="ws_tgchat" value="${esc(S.tgChatId||'')}" placeholder="-1001234567890"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="adminSaveWebSettings()">💾 Save Website Settings</button>
+  </div>`;
+}
+
+async function adminSaveWebSettings() {
+  await syncRemote(false);
+  D.settings.title = ($('#ws_title').value || '').trim() || 'FAST PRINT PORTAL';
+  D.settings.logoUrl = ($('#ws_logo').value || '').trim();
+  D.settings.waNumber = ($('#ws_wa').value || '').trim();
+  D.settings.notice = ($('#ws_notice').value || '').trim();
+  const qk = ($('#ws_qkey') && $('#ws_qkey').value || '').trim();
+  if (qk) D.settings.quizellaApiKey = qk;
+  const tkt = ($('#ws_tgtoken') && $('#ws_tgtoken').value || '').trim();
+  const tgc = ($('#ws_tgchat') && $('#ws_tgchat').value || '').trim();
+  if (tkt) D.settings.tgBotToken = tkt;
+  if (tgc) D.settings.tgChatId = tgc;
+  recordAuditLog('Website Settings', 'Updated');
+  await syncRemote(true);
+  toast('Saved');
+  render();
+}
+
+function adminAdminSettingsTab() {
+  return `<div class="card"><h3>🔐 Admin Settings</h3>
+    <div class="admin-grid-2">
+      <div><label>Admin Name</label><input id="as_name" value="${esc(me.name||'')}"></div>
+      <div><label>New Password (min 8)</label><input id="as_pass" type="password" placeholder="Leave blank to keep current"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="adminSaveAdminAccount()">💾 Update Admin Profile</button>
+  </div>`;
+}
+
+async function adminSaveAdminAccount() {
+  await syncRemote(false);
+  const u = D.users.find(x => x.id === me.id);
+  if (!u) return;
+  u.name = ($('#as_name').value || '').trim() || u.name;
+  const np = ($('#as_pass').value || '').trim();
+  if (np) {
+    if (np.length < 8) return toast('Password min 8 chars hona chahiye');
+    u.hash = await hash(np);
+  }
+  me = u;
+  recordAuditLog('Admin Settings', 'Profile/Password updated');
+  await syncRemote(true);
+  toast('Admin updated');
+  render();
+}
+
+function adminReportsTab() {
+  const orders = D.orders || [];
+  const completed = orders.filter(o => o.status === 'Completed');
+  const todayStr = new Date().toLocaleDateString('en-IN').slice(0, 8);
+  const dailyRev = completed.filter(o => String(o.t||'').includes(todayStr)).reduce((a,b)=>a+Number(b.price||0),0);
+  const monthlyRev = completed.reduce((a,b)=>a+Number(b.price||0),0);
+  return `<div class="stat-grid-4">
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">📅</div><div><small>Daily Revenue</small><b>${rupee(dailyRev)}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">🗓️</div><div><small>Monthly Revenue</small><b>${rupee(monthlyRev)}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">✅</div><div><small>Completed Orders</small><b>${completed.length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">❌</div><div><small>Rejected Orders</small><b>${orders.filter(o=>o.status==='Rejected').length}</b></div></div>
+  </div>`;
+}
+
+function adminBackupTab() {
+  const logs = D.logs || [];
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <h3>🛡️ Database Backup & Activity Logs</h3>
+      <button class="btn g" onclick="adminDownloadBackup()">⬇ Download JSON Backup</button>
+    </div>
+    <div class="tw"><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr>
+      ${logs.slice(0,40).map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td><td>${esc(l.detail||'')}</td></tr>`).join('')||'<tr><td colspan="4">No logs</td></tr>'}
+    </table></div>
+  </div>`;
+}
+
+function adminDownloadBackup() {
+  const blob = new Blob([JSON.stringify({ exportedAt: now(), data: D }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `portal-backup-${Date.now()}.json`;
+  a.click();
+  recordAuditLog('Backup', 'Downloaded JSON backup');
+  toast('Backup downloaded');
+}
+
+async function adminSendNotification() {
+  const uid = prompt('User ID (ya ALL for everyone):', 'ALL');
+  if (!uid) return;
+  const msg = prompt('Notification message:');
+  if (!msg) return;
+  await syncRemote(false);
+  pushUserNotification(uid.trim(), 'Admin Notice', msg.trim(), 'info');
+  recordAuditLog('Notification', `To ${uid}: ${msg}`);
+  await syncRemote(true);
+  toast('Notification sent');
+  render();
+}
+
+// ==================== CUSTOMER DASHBOARD VIEW ====================
 function dashView() {
-  const myOrds = (D.orders || []).filter(o => me.role === 'admin' || o.uid === me.id);
-  const vis = (D.services || []).filter(s => !s.archived && s.on !== false && (activeHub === 'all' || s.cat === activeHub));
-  const apiList = vis.filter(s => s.isApi);
-  const manualList = vis.filter(s => !s.isApi);
+  const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
+  const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
+  const doneCnt = myOrds.filter(o => o.status === 'Completed').length;
+  const allVis = D.services.filter(s => !s.archived && s.on !== false);
+  const vipSvc = allVis.find(s => s.id === 'SRV0009');
+  const filtered = allVis.filter(s => activeHub === 'all' || s.cat === activeHub);
+  const apiList = filtered.filter(s => s.isApi);
+  const manualList = filtered.filter(s => !s.isApi && s.id !== (vipSvc && vipSvc.id));
+
   return `
   <div class="stat-grid-4">
-    <div class="stat-card-v2 blue"><div class="stat-ico-circle">💳</div><div><small>Wallet</small><b>${rupee(me.wallet)}</b></div></div>
-    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Orders</small><b>${myOrds.length}</b></div></div>
-    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${myOrds.filter(o=>o.status==='Pending').length}</b></div></div>
-    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${myOrds.filter(o=>o.status==='Completed').length}</b></div></div>
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">💳</div><div><small>Wallet Balance</small><b>${rupee(me.wallet)}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${myOrds.length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${pendingCnt}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${doneCnt}</b></div></div>
   </div>
-  <div class="hub-row-v2">${HUB_TILES.map(t=>`<button class="hub-tile-v2 ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><img src="${t.icon}"><span>${esc(t.label)}</span></button>`).join('')}</div>
-  <section class="sec-panel"><div class="sec-hdr api"><span>⚡ Instant API Services (${apiList.length})</span></div><div class="api-body-wrap"><div class="api-grid-v2">${apiList.map(s=>`<div class="api-card-v2" onclick="selectedService=D.services.find(x=>x.id==='${s.id}');view='service_detail';render()"><div class="svc-row-v2"><div class="svc-ico-v2"><img src="${esc(s.icon)}"></div><div><b>${esc(s.name)}</b><small>${esc(s.serverLabel||'')}</small></div></div><div class="svc-foot-v2"><span class="badge-api-live">${rupee(finalPrice(s))}</span><button class="btn-apply-green">Apply →</button></div></div>`).join('')}</div><div class="api-promo-side"><div class="api-promo-check">✓</div><b>Instant API</b><span class="api-promo-pill">Auto-Refund</span></div></div></section>
-  <section class="sec-panel"><div class="sec-hdr manual"><span>🛠️ Manual Services (${manualList.length})</span></div><div class="manual-grid-v2">${manualList.map((s,i)=>`<div class="manual-card-v2" style="--card-c:${CARD_COLORS[i%6]}" onclick="selectedService=D.services.find(x=>x.id==='${s.id}');view='service_detail';render()"><div class="svc-row-v2"><div class="svc-ico-v2"><img src="${esc(s.icon)}"></div><div><b>${esc(s.name)}</b><small>Admin Slip</small></div></div><div class="svc-foot-v2"><span class="tap-rate-lbl">${rupee(finalPrice(s))}</span><button class="btn-apply-col">Apply →</button></div></div>`).join('')}</div></section>`;
+
+  ${vipSvc ? `
+    <div class="vip-banner-v2" onclick="openServiceDetail('${vipSvc.id}')">
+      <div class="vip-left">
+        <div class="vip-crown">👑</div>
+        <div>
+          <span class="vip-pill">👑 TOP PREMIUM SERVICE</span>
+          <h3>${esc(vipSvc.name)} — ${rupee(finalPrice(vipSvc))}</h3>
+          <small>${esc(vipSvc.desc || 'Sabse premium service — Reject par poora paisa turant wallet me wapas.')}</small>
+        </div>
+      </div>
+      <button class="vip-btn">Open VIP Desk →</button>
+    </div>
+  ` : ''}
+
+  <div class="search-bar-v2" onclick="openSearchModal()">
+    <span>🔍 Yahan service ka naam dhoondhein...</span>
+    <kbd>Ctrl + K</kbd>
+  </div>
+
+  <div class="hub-row-v2">
+    ${HUB_TILES.map(t => `<button class="hub-tile-v2 ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><img src="${t.icon}" alt="${esc(t.label)}"><span>${esc(t.label)}</span></button>`).join('')}
+    <button class="hub-hide-btn" onclick="hubOpen=!hubOpen;render()">${hubOpen ? 'Hide Sub Box ▲' : 'Show Sub Box ▼'}</button>
+  </div>
+
+  ${hubOpen ? `
+    <section class="sec-panel">
+      <div class="sec-hdr api">
+        <span>⚡ Instant API Services (${apiList.length})</span>
+        <small>✅ Fast • Secure • Reliable</small>
+      </div>
+      <div class="api-body-wrap">
+        <div class="api-grid-v2">
+          ${apiList.map(s => `
+            <div class="api-card-v2" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Instant API')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="badge-api-live">API LIVE</span>
+                <button class="btn-apply-green">Apply →</button>
+              </div>
+            </div>
+          `).join('') || '<p style="color:var(--mut)">Is category me koi API service nahi hai.</p>'}
+        </div>
+        <div class="api-promo-side">
+          <div class="api-promo-check">✓</div>
+          <b>Instant<br>API Services</b>
+          <span class="api-promo-pill">100% Reliable</span>
+          <div style="color:#facc15;font-size:13px;letter-spacing:2px">★★★★★</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec-panel">
+      <div class="sec-hdr manual">
+        <span>🛠️ Manual & Staff Services (${manualList.length})</span>
+        <small>👍 Easy Process • Quick Service</small>
+      </div>
+      <div class="manual-grid-v2">
+        ${manualList.map((s, i) => {
+          const col = CARD_COLORS[i % CARD_COLORS.length];
+          return `
+            <div class="manual-card-v2" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2" style="background:${col}18"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Tap for rate')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="tap-rate-lbl">Tap for rate</span>
+                <button class="btn-apply-col">Apply →</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p style="color:var(--mut)">Is category me koi Manual service nahi hai.</p>'}
+      </div>
+    </section>
+  ` : ''}
+
+  <section class="sec-panel">
+    <div class="sec-hdr orders">
+      <span>🕒 Recent Orders</span>
+      <button class="vip-btn" style="padding:5px 12px;font-size:11.5px" onclick="view='orders';render()">View All Orders →</button>
+    </div>
+    <div style="padding:0">${ordersTable(myOrds.slice(0, 5))}</div>
+  </section>`;
+}
+
+function openServiceDetail(id) {
+  selectedService = D.services.find(s => s.id === id);
+  view = 'service_detail';
+  render();
+}
+
+function downloadBase64Pdf(base64Str, filename = 'document.pdf') {
+  if (!base64Str) return toast('PDF available nahi hai');
+  const clean = String(base64Str).replace(/^data:application\/pdf;base64,/, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function serviceDetailView() {
-  const s = selectedService; if (!s) return '';
+  const s = selectedService;
+  if (!s) return '<div class="card">Service nahi mili</div>';
   const fp = finalPrice(s);
   const low = me.role !== 'admin' && Number(me.wallet || 0) < fp;
-  return `<div class="sd-layout"><div class="sd-panel"><div class="sd-hdr plum"><span>${esc(s.name)}</span><button class="sd-back-btn" onclick="view='dash';render()">← Back</button></div><div class="sd-body">${lastSubmitErr?`<div class="svc-err-box">❌ ${esc(lastSubmitErr)}</div>`:''}${lastSubmitMsg?`<div class="svc-ok-box">✅ ${esc(lastSubmitMsg)}</div>`:''}<div class="sd-form-grid">${(s.fields||[]).map((f,i)=>`<div class="sd-field"><label>${esc(f.label)}</label>${f.type==='dropdown'?`<select id="sf_${i}" class="sd-fill-select">${(f.opts||'').split(',').map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`:`<input id="sf_${i}" class="sd-fill-input" type="${f.type||'text'}" placeholder="${esc(f.placeholder||'')}">`}</div>`).join('')}</div><div class="sd-action-bar"><div class="sd-price-cell">${rupee(fp)}</div><button id="sd_submit_btn" class="sd-submit-cell" onclick="submitOrder('${s.id}')" ${(low||isSubmitting)?'disabled':''}>${s.isApi?'⚡ Run API':'✈ Submit Order'}</button></div></div></div><div class="sd-panel"><div class="sd-hdr teal"><span>ⓘ Info</span></div><div class="sd-body"><div class="sd-warn-box">⚠️ Fail hone par paisa wallet me auto-refund hoga.</div></div></div></div>`;
+  const fields = s.fields || [];
+  const recentOrders = (D.orders || []).filter(o => o.uid === me.id && o.sid === s.id).slice(0, 8);
+  const isUpperField = lbl => /number|pan|uan|aadhaar|vehicle|rc|dl|epic|otp|code/i.test(String(lbl || ''));
+
+  const fieldHtml = (f, i) => {
+    const star = f.req ? '<span class="req-star">*</span>' : '';
+    let control = '';
+    if (f.type === 'dropdown') {
+      const opts = (f.opts || '').split(',').map(o => o.trim()).filter(Boolean);
+      control = `<select id="sf_${i}" class="sd-fill-select">${opts.map(o => `<option value="${esc(o.startsWith('--')?'':o)}">${esc(o)}</option>`).join('')}</select>`;
+    } else if (f.type === 'file') {
+      control = `<input id="sf_${i}" class="sd-fill-input" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf">`;
+    } else {
+      control = `<input id="sf_${i}" class="sd-fill-input ${isUpperField(f.label)?'uppercase':''}" type="${f.type||'text'}" placeholder="${esc(f.placeholder||'')}">`;
+    }
+    return `<div class="sd-field"><label>${esc(f.label)} ${star}</label>${control}${f.placeholder?`<div class="sd-hint">Example: ${esc(f.placeholder)}</div>`:''}</div>`;
+  };
+
+  const hasRateBox = fields.length % 2 === 1;
+  const pairedFields = fields.map((f, i) => fieldHtml(f, i));
+  if (hasRateBox) {
+    pairedFields.push(`<div class="sd-field"><label>&nbsp;</label><div class="sd-rate-box"><div><b>ⓘ Rate:</b> ${rupee(fp)}</div><div><b>Balance:</b> ${rupee(me.wallet)}</div></div></div>`);
+  }
+
+  return `
+  <div class="sd-layout">
+    <div class="sd-panel">
+      <div class="sd-hdr plum"><span>📄 ${esc(s.name)}</span><button class="sd-back-btn" onclick="view='dash';render()">← Back</button></div>
+      <div class="sd-body">
+        ${lastSubmitErr ? `<div class="svc-err-box">❌ ${esc(lastSubmitErr)}</div>` : ''}
+        ${lastSubmitMsg ? `<div class="svc-ok-box">✅ ${esc(lastSubmitMsg)}</div>` : ''}
+        <div class="sd-form-grid">${pairedFields.join('')}</div>
+        ${!hasRateBox ? `<div class="sd-rate-box" style="margin-top:16px"><div><b>ⓘ Rate:</b> ${rupee(fp)}</div><div><b>Balance:</b> ${rupee(me.wallet)}</div></div>` : ''}
+        <div class="sd-action-bar">
+          <div class="sd-price-cell">${rupee(fp)}</div>
+          <button id="sd_submit_btn" class="sd-submit-cell" onclick="submitOrder('${s.id}')" ${(low||isSubmitting)?'disabled':''}>${isSubmitting ? '⏳ Processing...' : (s.isApi?'⚡ Generate / Run API':'✈ Submit Order')}</button>
+        </div>
+        <div class="sd-recent-title">🕒 Recent Downloads</div>
+        <div class="tw"><table class="sd-table"><thead><tr><th>#</th><th>Details</th><th>Status</th><th>Date</th><th>₹</th><th>Action</th></tr></thead><tbody>
+          ${recentOrders.length ? recentOrders.map((o, idx) => {
+            const firstVal = Object.values(o.formData || {}).find(v => typeof v === 'string' && !v.startsWith('data:')) || o.id;
+            const pdfB64 = o.apiResult && (o.apiResult.pdf_base64 || (o.apiResult.data && o.apiResult.data.pdf_base64));
+            return `<tr><td>${idx+1}</td><td><b>${esc(String(firstVal).slice(0,22))}</b></td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td><small>${esc(o.t||'')}</small></td><td>${rupee(o.price)}</td><td>${pdfB64?`<button class="sd-dl-btn" onclick="downloadBase64Pdf('${esc(pdfB64)}','${o.id}.pdf')">⬇</button>`:'-'}</td></tr>`;
+          }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--mut)">Koi recent record nahi hai</td></tr>'}
+        </tbody></table></div>
+      </div>
+    </div>
+    <div class="sd-panel">
+      <div class="sd-hdr teal"><span>ⓘ About This Service</span></div>
+      <div class="sd-body">
+        <div class="sd-sec-title">✔ Features:</div>
+        <ul class="sd-list"><li>✅ Instant processing & auto-refund on failure</li><li>✅ 1-click download from Recent Downloads</li></ul>
+        <div class="sd-sec-title">⚙ How It Works:</div>
+        <ol class="sd-steps">${(s.instructions||['Details bharein aur submit karein.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+        <div class="sd-warn-box">⚠️ Sahi details fill karein; fail hone par paisa wallet me auto-refund hoga.</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function pushUserNotification(uid, title, msg, type = 'info') {
+  if (!Array.isArray(D.notifications)) D.notifications = [];
+  D.notifications.unshift({
+    id: 'NTF' + Date.now().toString().slice(-6),
+    uid, title, msg, type, read: false, t: now()
+  });
+  if (D.notifications.length > 200) D.notifications.length = 200;
+}
+
+
+function sendTgAlert(text) {
+  try {
+    fetch('/api/telegram-alert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function recordAuditLog(action, detail = '') {
+  if (!Array.isArray(D.logs)) D.logs = [];
+  D.logs.unshift({ t: now(), by: me ? `${me.name} (${me.role})` : 'System', action, detail });
+  if (D.logs.length > 250) D.logs.length = 250;
 }
 
 async function submitOrder(id) {
-  if (isSubmitting) return; isSubmitting = true; lastSubmitErr = ''; lastSubmitMsg = '';
-  const s = D.services.find(x => x.id === id); const fp = finalPrice(s);
+  if (isSubmitting) return;
+  isSubmitting = true;
+  lastSubmitMsg = '';
+  lastSubmitErr = '';
+  const btn = $('#sd_submit_btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Processing...'; }
+  if (!me) { isSubmitting = false; return toast('Pehle login karein'); }
+  const s = D.services.find(x => x.id === id);
+  if (!s || s.archived) {
+    lastSubmitErr = 'Service unavailable hai.';
+    render();
+    isSubmitting = false;
+    return toast(lastSubmitErr);
+  }
+  if (s.on === false) {
+    lastSubmitErr = 'Yeh service abhi Admin ne OFF ki hui hai.';
+    render();
+    isSubmitting = false;
+    return toast(lastSubmitErr);
+  }
+  const fp = finalPrice(s);
+  const bal = Number(me.wallet || 0);
+  if (me.role !== 'admin' && bal < fp) {
+    isSubmitting = false;
+    lastSubmitErr = `Wallet balance kam hai (${rupee(bal)} < ${rupee(fp)}). Pehle Add Money karein.`;
+    render();
+    return toast('Balance kam hai');
+  }
+
   const formData = {}, apiPayload = {};
-  for (let i = 0; i < (s.fields || []).length; i++) {
-    const f = s.fields[i], el = $('#sf_' + i);
-    const val = f.type === 'file' ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
-    if (f.req && !val) { isSubmitting = false; lastSubmitErr = `${f.label} zaroori hai.`; return render(); }
-    if (f.type === 'file' && el.files && el.files[0]) {
-      formData[f.label] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(el.files[0]); });
-    } else formData[f.label] = val;
+  const fields = s.fields || [];
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    const el = $('#sf_' + i);
+    if (!el) continue;
+    const isFile = f.type === 'file';
+    const rawVal = isFile ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
+    if (f.req && !rawVal) {
+      lastSubmitErr = `${f.label} zaroori hai.`;
+      render();
+      return toast(lastSubmitErr);
+    }
+    let val = rawVal;
+    if (isFile && el.files && el.files[0]) {
+      const fileObj = el.files[0];
+      if (fileObj.size > 350 * 1024) {
+        val = `[File: ${fileObj.name} (${Math.round(fileObj.size/1024)}KB)]`;
+      } else {
+        val = await new Promise(r => {
+          const fr = new FileReader();
+          fr.onload = () => r(fr.result);
+          fr.onerror = () => r(fileObj.name);
+          fr.readAsDataURL(fileObj);
+        });
+      }
+    }
+    formData[f.label] = val;
     if (val) apiPayload[f.param || f.label] = val;
   }
-  showSubmitWaitPopup('Aapka data submit ho gaya', 'Thoda wait kijiye, request process ho raha hai...');
+
+  const userObj = D.users.find(u => u.id === me.id) || me;
+  userObj.wallet = Math.max(0, Number(userObj.wallet || 0) - fp);
+  me.wallet = userObj.wallet;
+
   const ordId = nextId('ORD', 6);
+  const newOrder = {
+    id: ordId, sid: s.id, sname: s.name, uid: me.id, uname: me.u,
+    price: fp, formData, apiPayload, isApi: !!s.isApi,
+    status: s.isApi ? 'Processing' : 'Pending',
+    errorMsg: '', t: now()
+  };
+
+  if (!Array.isArray(D.walletTxns)) D.walletTxns = [];
+  D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Debit', amt: fp, reason: `Order #${ordId} (${s.name})`, t: now() });
+
   if (s.isApi && s.apiEndpoint) {
-    const res = await fetchWithTimeout('/api/orders/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: me.id, serviceId: s.id, serviceName: s.name, endpoint: s.apiEndpoint, payload: apiPayload, formData, orderId: ordId, price: fp }) }, 28000);
-    const aj = await res.json().catch(() => ({ ok: false, error: 'API error' }));
-    await syncRemote(false);
-    if (res.ok && aj.ok) lastSubmitMsg = `Order #${ordId} API Completed.`;
-    else lastSubmitErr = `API Error: ${aj.error || 'Failed'} — Auto-refunded.`;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
+      const res = await fetch('/api/quizella-proxy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: s.apiEndpoint, payload: apiPayload, orderId: ordId }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const aj = await res.json().catch(() => ({ ok: false, error: 'Invalid API response' }));
+      if (res.ok && aj && aj.ok) {
+        newOrder.status = 'Completed';
+        newOrder.apiResult = aj.data;
+        lastSubmitMsg = `Order #${ordId} API se Completed ho gaya.`;
+        pushUserNotification(me.id, 'Order Completed', `Aapka order #${ordId} (${s.name}) complete ho gaya hai.`, 'success');
+      } else {
+        userObj.wallet = Number(userObj.wallet || 0) + fp;
+        me.wallet = userObj.wallet;
+        newOrder.status = 'Rejected';
+        newOrder.errorMsg = (aj && (aj.error || aj.message)) || 'API failed (auto-refunded)';
+        lastSubmitErr = `API Error: ${newOrder.errorMsg} — ₹${fp} wallet me auto-refund ho gaya.`;
+        D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Refund', amt: fp, reason: `Auto-refund #${ordId}`, t: now() });
+        pushUserNotification(me.id, 'API Error / Auto-Refund', `Order #${ordId} fail hua (${newOrder.errorMsg}). ₹${fp} refund kiya gaya.`, 'error');
+      }
+    } catch (e) {
+      userObj.wallet = Number(userObj.wallet || 0) + fp;
+      me.wallet = userObj.wallet;
+      newOrder.status = 'Rejected';
+      newOrder.errorMsg = (e && e.name === 'AbortError') ? 'API timeout' : (e && e.message) || 'Network error';
+      lastSubmitErr = `API Error: ${newOrder.errorMsg} — ₹${fp} wallet me auto-refund ho gaya.`;
+      D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Refund', amt: fp, reason: `Auto-refund #${ordId}`, t: now() });
+      pushUserNotification(me.id, 'API Error / Auto-Refund', `Order #${ordId} fail hua (${newOrder.errorMsg}). ₹${fp} refund kiya gaya.`, 'error');
+    }
   } else {
-    const u = D.users.find(x => x.id === me.id) || me;
-    u.wallet = Math.max(0, Number(u.wallet || 0) - fp); me.wallet = u.wallet;
-    D.orders.unshift({ id: ordId, sid: s.id, sname: s.name, uid: me.id, uname: me.u, price: fp, formData, isApi: false, status: 'Pending', t: now() });
-    await syncRemote(true, { adminWalletAdjust: true });
-    lastSubmitMsg = `Order #${ordId} Admin queue me bhej diya gaya hai.`;
+    newOrder.status = 'Pending';
+    lastSubmitMsg = `Order #${ordId} submit ho gaya (Pending).`;
+    pushUserNotification(me.id, 'Order Submitted', `Aapka order #${ordId} (${s.name}) Pending queue me hai.`, 'info');
   }
-  closePopupModal(); isSubmitting = false; view = 'orders'; render();
-}
 
-function adminPanelView() {
-  const S = D.settings || {};
-  const tabs = [['orders', 'Orders'], ['web_settings', 'Welcome Popup & Settings']];
-  return `<div class="admin-tabs">${tabs.map(([id,l])=>`<button class="admin-tab-btn ${adminTab===id?'on':''}" onclick="adminTab='${id}';render()">${l}</button>`).join('')}</div>` + (adminTab === 'web_settings' ? `<div class="card"><h3>Welcome Popup Settings</h3><label>Title</label><input id="wp_t" value="${esc(S.welcomePopupTitle||'')}"><label>Message</label><textarea id="wp_m">${esc(S.welcomePopupMsg||'')}</textarea><label>Enabled</label><select id="wp_e"><option value="1" ${S.welcomePopupEnabled!==false?'selected':''}>ON</option><option value="0" ${S.welcomePopupEnabled===false?'selected':''}>OFF</option></select><button class="btn g" style="margin-top:10px" onclick="saveWelcomeCfg()">Save</button></div>` : `<div class="sec-panel"><div class="sec-hdr orders"><span>Orders Queue</span></div><div class="tw"><table><tr><th>ID</th><th>User</th><th>Service</th><th>Type</th><th>Status</th><th>Action</th></tr>${(D.orders||[]).map(o=>`<tr><td>#${esc(o.id)}</td><td>${esc(o.uname)}</td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${!o.isApi?`<button class="btn s g" onclick="openSlipModal('${o.id}')">Success + Slip</button> <button class="btn s r" onclick="rejectOrderModal('${o.id}')">Reject</button>`:'-'}</td></tr>`).join('')}</table></div></div>`);
-}
+  D.orders.unshift(newOrder);
+  recordAuditLog('Order Submit', `#${ordId} ${s.name} -> ${newOrder.status}`);
+  sendTgAlert(`🆕 <b>New Order #${ordId}</b>\nUser: ${me.name} (${me.u})\nService: ${s.name}\nAmount: ₹${fp}\nStatus: ${newOrder.status}`);
+  try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
 
-async function saveWelcomeCfg() {
-  await syncRemote(false);
-  D.settings.welcomePopupTitle = $('#wp_t').value.trim();
-  D.settings.welcomePopupMsg = $('#wp_m').value.trim();
-  D.settings.welcomePopupEnabled = $('#wp_e').value === '1';
-  await syncRemote(true); toast('Saved'); render();
-}
-
-function openSlipModal(id) {
-  openPopupModal(`<h3>Slip / PDF Upload (#${esc(id)})</h3><input id="slip_f" type="file" accept=".jpg,.jpeg,.png,.pdf"><button class="btn g" style="width:100%;margin-top:10px" onclick="saveSlip('${esc(id)}')">Complete & Send</button>`);
-}
-async function saveSlip(id) {
-  const f = $('#slip_f').files && $('#slip_f').files[0];
-  let data = '';
-  if (f) data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-  await syncRemote(false);
-  const o = D.orders.find(x => x.id === id);
-  if (o) { o.status = 'Completed'; if (data) { o.resultImage = data; o.resultFileName = f.name; } }
-  await syncRemote(true); closePopupModal(); render();
-}
-async function rejectOrderModal(id) {
-  const reason = prompt('Reject reason:'); if (reason === null) return;
-  await syncRemote(false);
-  const o = D.orders.find(x => x.id === id);
-  if (o && o.status !== 'Rejected') {
-    const u = D.users.find(x => x.id === o.uid);
-    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
-    o.status = 'Rejected'; o.rejectReason = reason || 'Rejected';
+  if (!s.isApi) {
+    // Manual order: instant confirmation, sync server in background with 1 silent retry
+    lastSubmitMsg = `Order #${ordId} submit ho gaya hai! (Pending)`;
+    toast(lastSubmitMsg);
+    isSubmitting = false;
+    view = 'orders';
+    render();
+    syncRemote(true).then(ok => { if (!ok) setTimeout(() => syncRemote(true), 2500); });
+    return;
   }
-  await syncRemote(true, { adminWalletAdjust: true }); render();
+
+  const saved = await syncRemote(true);
+  if (!saved && !lastSubmitErr) {
+    lastSubmitMsg = `Order #${ordId} record ho gaya hai (syncing...)`;
+  }
+  toast(lastSubmitErr || lastSubmitMsg);
+  isSubmitting = false;
+  view = 'orders';
+  render();
 }
 
 function walletView() {
-  return `<div class="card"><h3>Wallet: ${rupee(me.wallet)}</h3><label>Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="margin-top:8px" onclick="startRazorpayPayment()">⚡ Razorpay Add</button><div id="wal_err" class="svc-err-box" style="display:none"></div><hr style="margin:12px 0"><label>UPI ID: <b>${esc(D.settings.upi||'merchant@upi')}</b> — UTR</label><input id="upi_utr" placeholder="UTR number"><button class="btn" style="margin-top:8px" onclick="submitUtr()">Submit UTR</button></div>`;
+  return `<div class="card"><h3>Wallet Balance: ${rupee(me.wallet)}</h3><label>Add Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="margin-top:8px" onclick="startRazorpayPayment()">💳 Add Money</button></div>`;
 }
+
 async function startRazorpayPayment() {
   const amt = Math.round(Number($('#rzp_amt').value || 0));
   if (amt < 1) return toast('Amount dalein');
-  const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt, uid: me.id }) });
-  const order = await res.json().catch(() => ({}));
-  if (!res.ok || !order.orderId) { const b = $('#wal_err'); b.style.display = 'block'; b.textContent = '❌ ' + (order.error || 'Razorpay error'); return; }
-  new window.Razorpay({
+  const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt }) });
+  const order = await res.json();
+  if (!res.ok) return toast(order.error || 'Error');
+  new Razorpay({
     key: order.keyId, amount: order.amount, currency: 'INR', name: D.settings.title, order_id: order.orderId,
     handler: async resp => {
-      const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id }) });
-      const vj = await vr.json().catch(() => ({}));
+      const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id, amount: amt }) });
+      const vj = await vr.json();
       if (vr.ok && vj.ok) { await syncRemote(false); toast('Added!'); render(); }
     }
   }).open();
 }
-async function submitUtr() {
-  const amt = Math.round(Number($('#rzp_amt').value || 0)), utr = ($('#upi_utr').value || '').trim();
-  if (amt < 1 || !utr) return toast('Amount aur UTR dalein');
-  await syncRemote(false);
-  D.pays.unshift({ id: nextId('PAY', 5), uid: me.id, uname: me.u, amt, utr, status: 'Pending', t: now() });
-  await syncRemote(true); toast('UTR sent'); render();
-}
 
 function ordersTable(list) {
-  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Slip / Reason</th></tr>${list.map(o => {
-    const safe = (o.resultImage && /^(data:image\/|data:application\/pdf;)/i.test(o.resultImage)) ? o.resultImage : '';
-    const extra = o.status === 'Rejected' ? `<span style="color:#dc2626">${esc(o.rejectReason||o.errorMsg||'Rejected')}</span>` : safe ? `<a href="${safe}" download="${esc(o.resultFileName||'slip.png')}" class="btn s g">⬇ Download</a>` : '-';
-    return `<tr><td>#${esc(o.id)}</td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${extra}</td></tr>`;
-  }).join('')}</table></div>` : '<p style="padding:12px">No orders</p>';
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Result / Reason</th></tr>${list.map(o => {
+    const hasImg = !!o.resultImage;
+    const reasonHtml = o.status === 'Rejected'
+      ? `<span style="color:#dc2626;font-weight:700">${esc(o.rejectReason || o.errorMsg || 'Rejected')}</span>`
+      : hasImg
+        ? `<a href="${o.resultImage}" download="${esc(o.resultFileName || (o.id + '.png'))}" class="btn s g">⬇ Download File</a>`
+        : `<small style="color:var(--mut)">${esc(o.adminNote || '-')}</small>`;
+    return `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${reasonHtml}</td></tr>`;
+  }).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
 }
 
 window.addEventListener('DOMContentLoaded', init);
