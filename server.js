@@ -24,6 +24,40 @@ const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.
 const TG_BOT_TOKEN = (process.env.TG_BOT_TOKEN || '').trim();
 const TG_CHAT_ID = (process.env.TG_CHAT_ID || '').trim();
 
+let state = {
+  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [],
+  notifications: [], walletTxns: [], rzpOrders: {}, usedPayments: {},
+  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
+  settings: {
+    title: 'FAST PRINT PORTAL',
+    notice: 'Welcome to Fast Print Portal',
+    welcomePopupEnabled: true,
+    welcomePopupTitle: 'Welcome to FAST PRINT PORTAL!',
+    welcomePopupMsg: 'Sabhi API aur Manual services live hain. Reject hone par paisa wallet me auto-refund hota hai.'
+  }
+};
+let rev = 1;
+
+try {
+  if (fs.existsSync(FILE)) {
+    const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    state = Object.assign(state, j.data || j);
+    rev = j.rev || 1;
+  }
+} catch (e) {}
+
+if (!state.rzpOrders || typeof state.rzpOrders !== 'object') state.rzpOrders = {};
+if (!state.usedPayments || typeof state.usedPayments !== 'object') state.usedPayments = {};
+
+function persist() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ rev, data: state }));
+    fs.renameSync(tmp, FILE);
+  } catch (e) {}
+}
+
 function sendTelegramAlert(text, cb) {
   const token = TG_BOT_TOKEN || (state && state.settings && String(state.settings.tgBotToken || '').trim()) || '';
   const chatId = TG_CHAT_ID || (state && state.settings && String(state.settings.tgChatId || '').trim()) || '';
@@ -39,40 +73,12 @@ function sendTelegramAlert(text, cb) {
     timeout: 10000,
     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
   }, r => {
-    const chunks = [];
-    r.on('data', c => chunks.push(c));
-    r.on('end', () => {
-      if (cb) cb({ ok: r.statusCode >= 200 && r.statusCode < 300 });
-    });
+    r.on('data', () => {});
+    r.on('end', () => { if (cb) cb({ ok: r.statusCode >= 200 && r.statusCode < 300 }); });
   });
   req.on('error', () => { if (cb) cb({ ok: false }); });
   req.write(body);
   req.end();
-}
-
-
-let state = {
-  users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [], notifications: [], walletTxns: [],
-  seq: { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 },
-  settings: { title: 'FAST PRINT PORTAL', notice: 'Welcome to Fast Print Portal' }
-};
-let rev = 1;
-
-try {
-  if (fs.existsSync(FILE)) {
-    const j = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    state = Object.assign(state, j.data || j);
-    rev = j.rev || 1;
-  }
-} catch (e) {}
-
-function persist() {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tmp = FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ rev, data: state }));
-    fs.renameSync(tmp, FILE);
-  } catch (e) {}
 }
 
 function forwardQuizella(endpoint, payload, cb) {
@@ -85,9 +91,8 @@ function forwardQuizella(endpoint, payload, cb) {
     try { rawEp = new URL(rawEp).pathname; } catch (e) {}
   }
   const cleanEp = rawEp.startsWith('/') ? rawEp : '/' + rawEp;
-  if (!cleanEp || cleanEp === '/') {
-    return cb({ ok: false, status: 400, error: 'Invalid endpoint' });
-  }
+  if (!cleanEp || cleanEp === '/') return cb({ ok: false, status: 400, error: 'Invalid endpoint' });
+
   let targetUrl;
   try { targetUrl = new URL(QUIZZELLA_BASE_URL + cleanEp); }
   catch (e) { return cb({ ok: false, status: 400, error: 'Invalid endpoint' }); }
@@ -158,6 +163,7 @@ function readBody(req, res, cb) {
 
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+
   if (url === '/api/rev' && req.method === 'GET') {
     const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
     return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady });
@@ -169,32 +175,126 @@ http.createServer((req, res) => {
   if (url === '/api/telegram-alert' && req.method === 'POST') {
     return readBody(req, res, j => sendTelegramAlert(j.text || '', r => send(res, 200, r)));
   }
-    if (url === '/api/quizella-proxy' && req.method === 'POST') {
+
+  // Dedicated server-side API order with customer debit, admin credit on success, auto-refund on failure
+  if (url === '/api/orders/api' && req.method === 'POST') {
+    return readBody(req, res, j => {
+      const { uid, serviceId, serviceName, endpoint, payload, formData, orderId } = j || {};
+      const user = (state.users || []).find(u => u.id === uid);
+      const admin = (state.users || []).find(u => u.role === 'admin');
+      const srv = (state.services || []).find(s => s.id === serviceId);
+      const amt = srv ? Math.max(0, Number(srv.price || 0) - Number(srv.discount || 0)) : Math.max(0, Number(j.price || 0));
+
+      if (!user) return send(res, 404, { ok: false, error: 'User not found' });
+      if (user.role !== 'admin' && Number(user.wallet || 0) < amt) {
+        return send(res, 400, { ok: false, error: 'Insufficient wallet balance' });
+      }
+      if (user.role !== 'admin') user.wallet = Number(user.wallet || 0) - amt;
+
+      const tNow = new Date().toLocaleString('en-IN');
+      state.walletTxns.unshift({
+        id: 'TXN' + Date.now().toString().slice(-6),
+        uid: user.id, uname: user.u, type: 'Debit', amt,
+        reason: `API Order #${orderId} (${serviceName || serviceId})`, t: tNow
+      });
+
+      forwardQuizella(endpoint || (srv && srv.apiEndpoint), payload, apiRes => {
+        const ord = {
+          id: orderId || ('ORD' + Date.now()),
+          sid: serviceId,
+          sname: serviceName || (srv && srv.name) || 'API Service',
+          uid: user.id, uname: user.u,
+          price: amt, formData: formData || {}, payload: payload || {},
+          isApi: true, status: apiRes.ok ? 'Completed' : 'Rejected',
+          apiResult: apiRes.ok ? apiRes.data : null,
+          errorMsg: apiRes.ok ? '' : (apiRes.error || 'API failed'),
+          t: tNow
+        };
+
+        if (apiRes.ok) {
+          if (admin && admin.id !== user.id) {
+            admin.wallet = Number(admin.wallet || 0) + amt;
+            state.walletTxns.unshift({
+              id: 'TXN' + (Date.now() + 1).toString().slice(-6),
+              uid: admin.id, uname: admin.u, type: 'Credit', amt,
+              reason: `API Earning #${ord.id} from ${user.u}`, t: tNow
+            });
+          }
+        } else {
+          if (user.role !== 'admin') user.wallet = Number(user.wallet || 0) + amt;
+          state.walletTxns.unshift({
+            id: 'TXN' + (Date.now() + 2).toString().slice(-6),
+            uid: user.id, uname: user.u, type: 'Refund', amt,
+            reason: `API Auto-Refund #${ord.id}`, t: tNow
+          });
+        }
+
+        state.orders.unshift(ord);
+        rev++; persist();
+        send(res, 200, { ok: apiRes.ok, error: ord.errorMsg, order: ord, wallet: user.wallet });
+      });
+    });
+  }
+
+  if (url === '/api/quizella-proxy' && req.method === 'POST') {
     return readBody(req, res, j => forwardQuizella(j.endpoint, j.payload, r => send(res, r.ok ? 200 : r.status, r)));
   }
+
+  // Razorpay safe order creation (stores orderId -> amount + uid)
   if (url === '/api/create-order' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
     return readBody(req, res, async j => {
       try {
         const amt = Math.round(Number(j.amount || 0));
+        if (amt < 1) return send(res, 400, { error: 'Invalid amount' });
         const order = await rzp.orders.create({ amount: amt * 100, currency: 'INR', receipt: 'rcpt_' + Date.now() });
+        state.rzpOrders[order.id] = { amount: amt, uid: String(j.uid || ''), createdAt: Date.now() };
+        rev++; persist();
         send(res, 200, { orderId: order.id, amount: order.amount, keyId: RZP_KEY_ID });
       } catch (err) { send(res, 500, { error: err.message }); }
     });
   }
+
+  // Razorpay safe verification (signature + replay protection + server-stored amount)
   if (url === '/api/verify-payment' && req.method === 'POST') {
     if (!rzp) return send(res, 500, { error: 'Razorpay not configured' });
     return readBody(req, res, j => {
+      const orderId = String(j.razorpay_order_id || '');
+      const payId = String(j.razorpay_payment_id || '');
+      const sig = String(j.razorpay_signature || '');
+      if (!orderId || !payId || !sig) return send(res, 400, { error: 'Missing payment fields' });
+
+      if (state.usedPayments[payId]) {
+        return send(res, 409, { error: 'Payment already credited' });
+      }
+
       const expected = crypto.createHmac('sha256', RZP_KEY_SECRET)
-        .update(j.razorpay_order_id + '|' + j.razorpay_payment_id).digest('hex');
-      if (expected !== j.razorpay_signature) return send(res, 400, { error: 'Invalid signature' });
-      const user = (state.users || []).find(u => u.id === j.uid);
+        .update(orderId + '|' + payId).digest('hex');
+      if (expected !== sig) return send(res, 400, { error: 'Invalid signature' });
+
+      const rec = state.rzpOrders[orderId];
+      if (!rec) return send(res, 404, { error: 'Order record not found' });
+
+      const user = (state.users || []).find(u => u.id === (rec.uid || j.uid));
       if (!user) return send(res, 404, { error: 'User not found' });
-      user.wallet = Number(user.wallet || 0) + Number(j.amount || 0);
+
+      const amt = Number(rec.amount || 0);
+      state.usedPayments[payId] = { orderId, uid: user.id, amount: amt, t: new Date().toLocaleString('en-IN') };
+      user.wallet = Number(user.wallet || 0) + amt;
+      state.pays.unshift({
+        id: 'PAY' + Date.now().toString().slice(-6),
+        uid: user.id, uname: user.u, amt, utr: payId, status: 'Completed', t: new Date().toLocaleString('en-IN')
+      });
+      state.walletTxns.unshift({
+        id: 'TXN' + Date.now().toString().slice(-6),
+        uid: user.id, uname: user.u, type: 'Credit', amt,
+        reason: `Razorpay ${payId}`, t: new Date().toLocaleString('en-IN')
+      });
       rev++; persist();
       send(res, 200, { ok: true, wallet: user.wallet });
     });
   }
+
   if (url === '/api/state' && req.method === 'PUT') {
     return readBody(req, res, body => {
       if (!body || !body.data || typeof body.data !== 'object') {
@@ -211,18 +311,30 @@ http.createServer((req, res) => {
       if (!incoming.seq) incoming.seq = state.seq || { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
       if (!incoming.settings) incoming.settings = state.settings || {};
 
-      const existingOrders = Array.isArray(state.orders) ? state.orders : [];
-      const incomingOrders = Array.isArray(incoming.orders) ? incoming.orders : [];
+      // Preserve server-owned Razorpay ledger
+      incoming.rzpOrders = Object.assign({}, state.rzpOrders || {}, incoming.rzpOrders || {});
+      incoming.usedPayments = Object.assign({}, state.usedPayments || {}, incoming.usedPayments || {});
+
+      // Merge orders
       const orderMap = new Map();
-      existingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
-      incomingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
+      (state.orders || []).forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
+      (incoming.orders || []).forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
       incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
 
-      const existingUsers = Array.isArray(state.users) ? state.users : [];
-      const incomingUsers = Array.isArray(incoming.users) ? incoming.users : [];
+      // Merge users (preserve server wallet if incoming tries to jump wallet without admin adjustment)
+      const existingUserMap = new Map((state.users || []).map(u => [u.id, u]));
       const userMap = new Map();
-      existingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, u); });
-      incomingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, { ...(userMap.get(u.id) || {}), ...u }); });
+      (state.users || []).forEach(u => { if (u && u.id) userMap.set(u.id, u); });
+      (incoming.users || []).forEach(u => {
+        if (!u || !u.id) return;
+        const prev = existingUserMap.get(u.id);
+        const merged = { ...(userMap.get(u.id) || {}), ...u };
+        if (prev && typeof prev.wallet === 'number' && !body.__adminWalletAdjust) {
+          // Keep server wallet on non-admin state syncs to prevent client tampering
+          merged.wallet = prev.wallet;
+        }
+        userMap.set(u.id, merged);
+      });
       incoming.users = Array.from(userMap.values());
 
       state = incoming;
@@ -231,6 +343,7 @@ http.createServer((req, res) => {
       send(res, 200, { ok: true, rev });
     });
   }
+
   const serve = (fp, ct) => fs.existsSync(fp)
     ? (res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'no-cache' }), res.end(fs.readFileSync(fp)))
     : (res.writeHead(404), res.end('Not found'));
