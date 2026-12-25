@@ -1,16 +1,270 @@
-<!doctype html>
-<html lang="hi">
+<!DOCTYPE html>
+<html lang="hi-IN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>FAST PRINT PORTAL</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="script.js" defer></script>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>FAST PRINT PORTAL</title>
+ <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="root"><p class="boot">Khul raha hai…</p></div>
-  <div id="modal"></div>
-  <div id="toast" role="status"></div>
+
+ <!-- LOGIN PAGE -->
+ <div id="login-page" class="login-page">
+  <div class="login-card">
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <div class="logo-icon">FP</div>
+    <div style="font-size:1.25rem;font-weight:800;color:#111827;">FAST PRINT PORTAL</div>
+   </div>
+   <p style="color:#6b7280;margin-bottom:24px;">Wallet-based API & Manual Service Portal</p>
+   
+   <div id="login-error" class="error-text"></div>
+   
+   <form id="login-form" class="login-form">
+    <div class="form-group">
+     <label>Mobile Number</label>
+     <input type="text" id="login-mobile" placeholder="9876543210" maxlength="10" required>
+    </div>
+    <div class="form-group">
+     <label>Password</label>
+     <input type="password" id="login-password" placeholder="••••••••" required>
+    </div>
+    <button type="submit" class="btn btn-primary" id="login-btn">Login</button>
+   </form>
+   
+   <div class="login-footer">
+    Naya user hai? <a href="#" onclick="showRegister()">Register karein</a>
+   </div>
+  </div>
+ </div>
+
+ <!-- REGISTER PAGE -->
+ <div id="register-page" class="login-page" style="display:none;">
+  <div class="login-card">
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <div class="logo-icon">FP</div>
+    <div style="font-size:1.25rem;font-weight:800;color:#111827;">FAST PRINT PORTAL</div>
+   </div>
+   <p style="color:#6b7280;margin-bottom:24px;">Account banayein</p>
+   
+   <div id="register-error" class="error-text"></div>
+   
+   <form id="register-form" class="login-form">
+    <div class="form-group">
+     <label>Full Name</label>
+     <input type="text" id="reg-name" placeholder="Rahul Sharma" required>
+    </div>
+    <div class="form-group">
+     <label>Mobile Number</label>
+     <input type="text" id="reg-mobile" placeholder="9876543210" maxlength="10" required>
+    </div>
+    <div class="form-group">
+     <label>Email ID (Optional)</label>
+     <input type="email" id="reg-email" placeholder="example@gmail.com">
+    </div>
+    <div class="form-group">
+     <label>Password</label>
+     <input type="password" id="reg-password" placeholder="••••••••" required>
+    </div>
+    <button type="submit" class="btn btn-primary" id="register-btn">Register karein</button>
+   </form>
+   
+   <div class="login-footer">
+    Pehle se account hai? <a href="#" onclick="showLogin()">Login karein</a>
+   </div>
+  </div>
+ </div>
+
+ <!-- MAIN APP -->
+ <div id="main-app" style="display:none;">
+  <header>
+   <div class="nav-container">
+    <a href="#" class="logo" onclick="showDashboard()">
+     <div class="logo-icon">FP</div>
+     FAST PRINT PORTAL
+    </a>
+    <div class="nav-links">
+     <a href="#" class="active" onclick="showDashboard()">Dashboard</a>
+     <a href="#" onclick="showServices()">API Services</a>
+     <a href="#" onclick="showManual()">Manual Services</a>
+     <a href="#" onclick="showOrders()">My Orders</a>
+     <a href="#" onclick="showWallet()">Wallet</a>
+     <a href="#" onclick="showAdmin()">Admin Panel</a>
+    </div>
+    <div class="user-info">
+     <span id="user-name">User</span>
+     <span class="wallet-badge" id="header-wallet">₹0</span>
+    </div>
+   </div>
+  </header>
+
+  <div class="main-content">
+   <!-- Alerts -->
+   <div id="app-alert" class="alert"></div>
+
+   <!-- Dashboard -->
+   <section id="dashboard-section">
+    <div class="dashboard-header">
+     <h1>Dashboard</h1>
+     <div class="wallet-card">
+      <span class="label">Aapka Wallet Balance</span>
+      <div class="balance" id="dashboard-balance">₹0</div>
+      <div class="wallet-actions">
+       <button class="btn btn-outline btn-sm" onclick="showWallet()">Recharge</button>
+      </div>
+     </div>
+    </div>
+    
+    <div class="section-title">
+     <span>🚀</span> Tezi se shuru karein
+    </div>
+    <div class="services-grid" id="quick-services">
+     <!-- Quick services injected by JS -->
+    </div>
+   </section>
+
+   <!-- API Services -->
+   <section id="services-section" style="display:none;">
+    <div class="dashboard-header">
+     <h1>API Services</h1>
+     <button class="btn btn-primary" onclick="showDashboard()">← Wapas Dashboard</button>
+    </div>
+    
+    <div class="section-title">
+     <span>📡</span> 20 API Services — Instant Wallet Debit
+    </div>
+    <div class="services-grid" id="api-services-grid">
+     <!-- Services injected by JS -->
+    </div>
+   </section>
+
+   <!-- Manual Services -->
+   <section id="manual-section" style="display:none;">
+    <div class="dashboard-header">
+     <h1>Manual Services</h1>
+     <button class="btn btn-primary" onclick="showDashboard()">← Wapas Dashboard</button>
+    </div>
+    
+    <div class="section-title">
+     <span>🛠️</span> Manual Orders — Admin Approval
+    </div>
+    <div class="services-grid" id="manual-services-grid">
+     <!-- Manual services injected by JS -->
+    </div>
+   </section>
+
+   <!-- Service Detail / Order -->
+   <section id="service-detail-section" style="display:none;">
+    <button class="btn btn-outline" onclick="showServices()">← Services wapas</button>
+    <div class="service-detail" id="service-detail-content">
+     <!-- Injected by JS -->
+    </div>
+   </section>
+
+   <!-- My Orders -->
+   <section id="orders-section" style="display:none;">
+    <div class="dashboard-header">
+     <h1>My Orders</h1>
+     <button class="btn btn-primary" onclick="showDashboard()">← Wapas Dashboard</button>
+    </div>
+    <table class="orders-table">
+     <thead>
+      <tr>
+       <th>Service</th>
+       <th>Price</th>
+       <th>Status</th>
+       <th>Date</th>
+       <th>Action</th>
+      </tr>
+     </thead>
+     <tbody id="orders-body">
+     </tbody>
+    </table>
+   </section>
+
+   <!-- Wallet -->
+   <section id="wallet-section" style="display:none;">
+    <div class="dashboard-header">
+     <h1>Wallet</h1>
+     <button class="btn btn-primary" onclick="showDashboard()">← Wapas Dashboard</button>
+    </div>
+    
+    <div class="detail-card">
+     <h3 style="margin-bottom:16px;">Add Money to Wallet</h3>
+     <div class="form-group" style="margin-bottom:16px;">
+      <label>Amount (₹)</label>
+      <input type="number" id="wallet-amount" placeholder="100, 500, 1000" min="10">
+     </div>
+     <button class="btn btn-primary" onclick="addWalletMoney()">Add Money</button>
+    </div>
+    
+    <div class="detail-card">
+     <h3 style="margin-bottom:16px;">Transaction History</h3>
+     <div id="wallet-history">
+      <!-- Injected by JS -->
+     </div>
+    </div>
+   </section>
+
+   <!-- Admin Panel -->
+   <section id="admin-section" style="display:none;">
+    <div class="dashboard-header">
+     <h1>Admin Panel</h1>
+     <button class="btn btn-primary" onclick="showDashboard()">← Wapas Dashboard</button>
+    </div>
+    
+    <div class="admin-stats">
+     <div class="stat-card">
+      <h3>Total Orders</h3>
+      <div class="value" id="admin-total-orders">0</div>
+     </div>
+     <div class="stat-card">
+      <h3>Admin Wallet</h3>
+      <div class="value" id="admin-wallet">₹0</div>
+     </div>
+     <div class="stat-card">
+      <h3>Pending</h3>
+      <div class="value" id="admin-pending">0</div>
+     </div>
+    </div>
+    
+    <div class="admin-actions">
+     <button class="btn btn-success" onclick="loadAdminOrders()">Refresh Orders</button>
+    </div>
+    
+    <table class="orders-table">
+     <thead>
+      <tr>
+       <th>Customer</th>
+       <th>Service</th>
+       <th>Price</th>
+       <th>Status</th>
+       <th>Action</th>
+      </tr>
+     </thead>
+     <tbody id="admin-orders-body">
+     </tbody>
+    </table>
+   </section>
+  </div>
+ </div>
+
+ <!-- Order Modal -->
+ <div id="order-modal" class="modal">
+  <div class="modal-content">
+   <button class="modal-close" onclick="closeOrderModal()">×</button>
+   <h3 id="modal-service-name">Service</h3>
+   <form id="order-form" class="order-form">
+    <div id="modal-fields">
+     <!-- Fields injected by JS -->
+    </div>
+    <div style="margin-top:20px;display:flex;gap:10px;">
+     <button type="button" class="btn btn-outline" onclick="closeOrderModal()">Cancel</button>
+     <button type="submit" class="btn btn-primary" id="modal-submit-btn">Order Place karein</button>
+    </div>
+   </form>
+  </div>
+ </div>
+
+ <script src="script.js"></script>
 </body>
 </html>
