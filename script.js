@@ -1846,3 +1846,57 @@ function ordersTable(list) {
 }
 
 window.addEventListener('DOMContentLoaded', init);
+
+// --- ADDITIVE HELPERS FOR SCRIPT-PART1 (NO EXISTING CODE CHANGED) ---
+window.PP_ADDONS = window.PP_ADDONS || {};
+window.PP_ADDONS.part1 = {
+  normalizeEndpoint(ep) {
+    const raw = String(ep || '').trim();
+    if (!raw) return '';
+    try { return new URL(raw).pathname; } catch (e) { return raw.split('?')[0]; }
+  },
+  markAllNotificationsRead(userId) {
+    if (!Array.isArray(D.notifications)) return 0;
+    let count = 0;
+    D.notifications.forEach(n => {
+      if (!n.read && (!userId || n.uid === userId || n.uid === 'ALL')) {
+        n.read = true;
+        count += 1;
+      }
+    });
+    return count;
+  },
+  getServiceById(id) {
+    return (D.services || []).find(s => s && s.id === id) || null;
+  }
+};
+
+// --- ADDITIVE HELPERS FOR SCRIPT-PART2 (NO EXISTING CODE CHANGED) ---
+window.PP_ADDONS = window.PP_ADDONS || {};
+window.PP_ADDONS.part2 = {
+  exportOrdersCsv(filename = 'orders-export.csv') {
+    const rows = (D.orders || []).map(o => [
+      o.id || '', o.uid || '', o.uname || '', o.sname || '',
+      o.isApi ? 'API' : 'Manual', Number(o.price || 0), o.status || '', o.t || ''
+    ]);
+    const header = ['OrderID', 'UserID', 'Username', 'Service', 'Type', 'Price', 'Status', 'Time'];
+    const csv = [header, ...rows]
+      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  },
+  startSafePoll(intervalMs = 20000) {
+    if (window.__ppSafePollTimer) clearInterval(window.__ppSafePollTimer);
+    window.__ppSafePollTimer = setInterval(async () => {
+      if (!me || isSubmitting) return;
+      const ok = await syncRemote(false);
+      if (ok) render();
+    }, intervalMs);
+    return window.__ppSafePollTimer;
+  }
+};
