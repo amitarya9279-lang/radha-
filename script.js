@@ -24,7 +24,7 @@ const SEED_SERVICES = [
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
     cat: 'exam', placement: 'main', serverLabel: 'PREMIUM DARK AUTO SERVER', badge: 'VIP', sortOrder: -100, deliveryTime: '10 Min',
     premiumDark: true, isApi: false, provider: 'manual',
-    desc: 'Sabse premium service — Data apne aap submit hota hai. Reject par poora paisa turant wallet me wapas.',
+    desc: 'Sabse premium service — Data apne aap submit hota hai. Admin ke Reject karne par hi wallet refund.',
     on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Application Number', type: 'text', placeholder: 'Jaise 5031618526', req: true },
@@ -761,7 +761,7 @@ let D = {
     loginPills: '⚡ Instant Download\n💰 Lowest Price\n🛡️ 100% Secure\n↩ Fail par Auto Refund',
     welcomeEnabled: true,
     welcomeTitle: 'Welcome to FAST PRINT PORTAL',
-    welcomeMsg: 'Sabhi Instant API aur Manual services LIVE hain. Reject hone par paisa wallet me auto-refund hota hai.'
+    welcomeMsg: 'Sabhi Instant API aur Manual services LIVE hain. Order Pending rahega; Admin ke Reject karne par hi refund hoga.'
   }
 };
 
@@ -947,10 +947,10 @@ function startSafeBackgroundPoll() {
     await syncRemote(false);
     // Sirf admin orders/users view me aur jab koi input focused na ho tabhi refresh karein
     const tag = (document.activeElement && document.activeElement.tagName) || '';
-    if (me && (me.role === 'admin' || me.role === 'staff' || me.role === 'distributor') && !isSubmitting && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+    if (me && (['admin', 'staff', 'distributor', 'operator'].includes(me.role)) && !isSubmitting && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
       render();
     }
-  }, 5000);
+  }, 4000);
 }
 
 async function init() {
@@ -966,6 +966,8 @@ async function init() {
   if (sid) me = D.users.find(u => u.id === sid) || null;
   render();
   await syncRemote(false);
+  // Publish the local seed-service catalog once so transactional order submission can validate service IDs.
+  await syncRemote(true);
   if (sid) {
     const found = D.users.find(u => u.id === sid);
     if (found) me = found;
@@ -1044,7 +1046,7 @@ function authView() {
           </div>
         </div>
         <div class="login-right-v4">
-          <div class="login-warn-v4">⚠️ Zaroori Soochna: Reject hone par paisa wallet me auto-refund hota hai.</div>
+          <div class="login-warn-v4">⚠️ Zaroori Soochna: Order Pending rahega; Admin ke Reject karne par hi refund hoga.</div>
           <div class="login-tabs-v4">
             <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">+ Login</button>
             <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
@@ -1074,7 +1076,7 @@ function authView() {
 
 function secretDeskView() {
   if (!secretModal) return '';
-  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
+  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option><option value="distributor">Distributor Login</option><option value="operator">Operator Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
 }
 
 async function custLogin() {
@@ -1131,10 +1133,10 @@ async function secretLogin() {
   const rawPass = $('#sec_p').value || '';
   const roleSel = ($('#sec_role') && $('#sec_role').value) || 'auto';
   const h = await hash(rawPass);
-  let user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
+  let user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
   if (!user) {
     await syncRemote(false);
-    user = D.users.find(x => (x.role === 'admin' || x.role === 'staff') && x.u === u && x.hash === h);
+    user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
   }
   if (!user && !D.users.length && u === 'admin' && rawPass) {
     user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
@@ -1172,7 +1174,7 @@ function shell(body) {
   <header class="pp-topbar">
     <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
       <div class="pp-brand-ico">🖨️</div>
-      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : (me.role === 'staff' ? '• STAFF' : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : (['staff', 'distributor', 'operator'].includes(me.role) ? '• ' + me.role.toUpperCase() : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
     <div class="pp-top-actions">
       <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
@@ -1184,7 +1186,7 @@ function shell(body) {
 
   <div class="main-layout">
     <aside class="left-bar">
-      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : (me.role === 'staff' ? '🧑‍💼 Staff Panel' : '⊞ Dashboard')}</button>
+      <button class="sb-dash" onclick="view='dash';activeHub='all';render()">${isAdmin ? '🎛️ Admin Panel' : (['staff', 'distributor', 'operator'].includes(me.role) ? '🧑‍💼 ' + me.role.toUpperCase() + ' PANEL' : '⊞ Dashboard')}</button>
       ${isCust ? `
         <div class="sb-wal-card" onclick="view='wallet';render()">
           <div><small>Balance</small><b>${rupee(me.wallet)}</b></div>
@@ -1192,7 +1194,7 @@ function shell(body) {
         </div>
       ` : ''}
 
-      ${(isAdmin || me.role === 'staff') ? `
+      ${(isAdmin || ['staff', 'distributor', 'operator'].includes(me.role)) ? `
         <div class="sb-hdr">${isAdmin ? 'ADMIN CONTROL' : 'STAFF DESK'}</div>
         <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending').length})</a>
         ${isAdmin ? `
@@ -1234,7 +1236,7 @@ function shell(body) {
 }
 
 function getViewContent() {
-  if ((me.role === 'admin' || me.role === 'staff') && view === 'dash') return adminPanelView();
+  if ((['admin', 'staff', 'distributor', 'operator'].includes(me.role)) && view === 'dash') return adminPanelView();
   if (view === 'cust_preview') return dashView();
   if (view === 'service_detail') return serviceDetailView();
   if (view === 'orders') {
@@ -1574,61 +1576,52 @@ async function saveOrderSuccessWithFile(id) {
   let fileData = '', fileName = '';
   if (inp && inp.files && inp.files[0]) {
     const f = inp.files[0];
+    if (f.size > 8 * 1024 * 1024) return toast('Result file 8 MB se chhoti honi chahiye');
     fileName = f.name;
-    fileData = await new Promise(r => {
-      const fr = new FileReader();
-      fr.onload = () => r(fr.result);
-      fr.onerror = () => r('');
-      fr.readAsDataURL(f);
-    });
+    fileData = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(f); });
   }
+  const result = await fetch('/api/orders/status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actorId: me && me.id, orderId: id, status: 'Completed', resultImage: fileData, resultFileName: fileName, adminNote: note })
+  });
+  const j = await result.json().catch(() => ({}));
+  if (!result.ok || !j.ok) return toast(j.error || 'Order update save nahi hua');
   await syncRemote(false);
-  const o = D.orders.find(x => x.id === id);
-  if (!o) return;
-  o.status = 'Completed';
-  if (fileData) { o.resultImage = fileData; o.resultFileName = fileName || 'result.png'; }
-  if (note) o.adminNote = note;
-  pushUserNotification(o.uid, `Order #${id} Completed`, `Aapka order #${id} (${o.sname}) complete ho gaya hai.${fileData ? ' File attach kar di gayi hai.' : ''}`, 'success');
-  recordAuditLog('Order Complete', `#${id} ${fileName || ''}`);
-  sendTgAlert(`✅ <b>Order #${id} Completed</b>\nService: ${o.sname}\nUser: ${o.uname}${fileName ? '\nFile: ' + fileName : ''}`);
+  pushUserNotification(id && (D.orders.find(x => x.id === id) || {}).uid, `Order #${id} Completed`, `Aapka order #${id} complete ho gaya hai.`, 'success');
   await syncRemote(true);
-  $('#searchModal').innerHTML = '';
+  sendTgAlert(`✅ <b>Order #${id} Completed</b>\nBy: ${me.u}\nFile: ${fileName || 'Not attached'}`);
+  if ($('#searchModal')) $('#searchModal').innerHTML = '';
   toast(`Order #${id} Completed`);
   render();
 }
 
 async function saveOrderRejectReason(id) {
   const reason = ($('#ord_rej_reason') && $('#ord_rej_reason').value || '').trim() || 'Rejected by Admin/Staff';
+  const result = await fetch('/api/orders/status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actorId: me && me.id, orderId: id, status: 'Rejected', reason })
+  });
+  const j = await result.json().catch(() => ({}));
+  if (!result.ok || !j.ok) return toast(j.error || 'Reject save nahi hua');
   await syncRemote(false);
   const o = D.orders.find(x => x.id === id);
-  if (!o) return;
-  if (o.status !== 'Rejected') {
-    const u = D.users.find(x => x.id === o.uid);
-    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
-  }
-  o.status = 'Rejected';
-  o.rejectReason = reason;
-  pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
-  recordAuditLog('Order Reject', `#${id}: ${reason}`);
-  sendTgAlert(`❌ <b>Order #${id} Rejected & Refunded</b>\nService: ${o.sname}\nUser: ${o.uname}\nReason: ${reason}`);
+  if (o) pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
   await syncRemote(true);
-  $('#searchModal').innerHTML = '';
+  recordAuditLog('Order Reject', `#${id}: ${reason}`);
+  sendTgAlert(`❌ <b>Order #${id} Rejected & Refunded</b>\nBy: ${me.u}\nReason: ${reason}`);
+  if ($('#searchModal')) $('#searchModal').innerHTML = '';
   toast(`Order #${id} Rejected & Refunded`);
   render();
 }
 
 async function adminOrderStatus(id, status) {
+  const result = await fetch('/api/orders/status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actorId: me && me.id, orderId: id, status })
+  });
+  const j = await result.json().catch(() => ({}));
+  if (!result.ok || !j.ok) return toast(j.error || 'Order status update nahi hua');
   await syncRemote(false);
-  const o = D.orders.find(x => x.id === id);
-  if (!o) return;
-  if (status === 'Rejected' && o.status !== 'Rejected') {
-    const u = D.users.find(x => x.id === o.uid);
-    if (u) u.wallet = Number(u.wallet || 0) + Number(o.price || 0);
-  }
-  o.status = status;
-  pushUserNotification(o.uid, `Order #${id} ${status}`, `Aapke order #${id} (${o.sname}) ka status ${status} ho gaya hai.`, status === 'Completed' ? 'success' : 'info');
-  recordAuditLog('Order Status', `#${id} -> ${status}`);
-  await syncRemote(true);
   toast(`Order #${id} → ${status}`);
   render();
 }
@@ -1640,11 +1633,12 @@ async function adminCreateStaff() {
   if (!name || !u || p.length < 6) return toast('Name, username aur min 6-char password dalein');
   await syncRemote(false);
   if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
-  const stf = { id: nextId('STF', 4), u, name, role: 'staff', hash: await hash(p), wallet: 0, created: now() };
+  const role = ($('#stf_role') && $('#stf_role').value) || 'staff';
+  const stf = { id: nextId('STF', 4), u, name, role, hash: await hash(p), wallet: 0, created: now() };
   D.users.push(stf);
   recordAuditLog('Create Staff', `${stf.id} (${u})`);
   await syncRemote(true);
-  toast(`Staff ID created: ${u}`);
+  toast(`${role} ID created: ${u}`);
   render();
 }
 
@@ -1687,6 +1681,7 @@ function adminUsersTab() {
       <div><label>Staff Name *</label><input id="stf_name" placeholder="Staff Name"></div>
       <div><label>Username *</label><input id="stf_u" placeholder="staff1"></div>
       <div><label>Password (min 6) *</label><input id="stf_p" type="password" placeholder="Password"></div>
+      <div><label>Account Role</label><select id="stf_role"><option value="staff">Staff</option><option value="distributor">Distributor</option><option value="operator">Operator</option></select></div>
     </div>
     <button class="btn g" style="margin-top:10px" onclick="adminCreateStaff()">+ Create Staff Account</button>
   </div>
@@ -1828,7 +1823,7 @@ function adminWebSettingsTab() {
       <div><label>Telegram Chat ID</label><input id="ws_tgchat" value="${esc(S.tgChatId||'')}" placeholder="-1001234567890"></div>
       <div><label>Customer Welcome Popup</label><select id="ws_wel_on"><option value="1" ${S.welcomeEnabled!==false?'selected':''}>ON (Show on Dashboard)</option><option value="0" ${S.welcomeEnabled===false?'selected':''}>OFF</option></select></div>
       <div><label>Welcome Popup Title</label><input id="ws_wel_title" value="${esc(S.welcomeTitle||'Welcome to FAST PRINT PORTAL')}"></div>
-      <div style="grid-column:1/-1"><label>Welcome Popup Message</label><textarea id="ws_wel_msg" rows="2">${esc(S.welcomeMsg||'Sabhi Instant API aur Manual services LIVE hain. Reject hone par paisa wallet me auto-refund hota hai.')}</textarea></div>
+      <div style="grid-column:1/-1"><label>Welcome Popup Message</label><textarea id="ws_wel_msg" rows="2">${esc(S.welcomeMsg||'Sabhi Instant API aur Manual services LIVE hain. Order Pending rahega; Admin ke Reject karne par hi refund hoga.')}</textarea></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn g" onclick="adminSaveWebSettings()">💾 Save Website Settings</button>
@@ -1986,7 +1981,7 @@ function dashView() {
         <div>
           <span class="vip-pill">👑 TOP PREMIUM SERVICE</span>
           <h3>${esc(vipSvc.name)} — ${rupee(finalPrice(vipSvc))}</h3>
-          <small>${esc(vipSvc.desc || 'Sabse premium service — Reject par poora paisa turant wallet me wapas.')}</small>
+          <small>${esc(vipSvc.desc || 'Sabse premium service — Admin ke Reject karne par hi wallet refund.')}</small>
         </div>
       </div>
       <button class="vip-btn">Open VIP Desk →</button>
@@ -2178,170 +2173,92 @@ function recordAuditLog(action, detail = '') {
 async function submitOrder(id) {
   if (isSubmitting) return;
   isSubmitting = true;
-  lastSubmitMsg = '';
-  lastSubmitErr = '';
+  lastSubmitMsg = ''; lastSubmitErr = '';
   const btn = $('#sd_submit_btn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Processing...'; }
-  const smProc = $('#searchModal');
-  if (smProc) {
-    smProc.innerHTML = `
-    <div class="overlay">
-      <div class="modal-box" style="max-width:400px;text-align:center">
-        <div style="font-size:38px;margin-bottom:8px">⏳</div>
-        <h3>Processing Request...</h3>
-        <p style="font-size:13px;color:var(--mut);margin-top:6px">Kripya rukें, request submit ho rahi hai.</p>
-      </div>
-    </div>`;
-  }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Submitting securely...'; }
   const closeProc = () => { const m = $('#searchModal'); if (m) m.innerHTML = ''; };
-  if (!me) { closeProc(); isSubmitting = false; return toast('Pehle login karein'); }
+  if (!me) { isSubmitting = false; return toast('Pehle login karein'); }
   const s = D.services.find(x => x.id === id);
-  if (!s || s.archived) {
-    closeProc();
-    lastSubmitErr = 'Service unavailable hai.';
-    render();
-    isSubmitting = false;
-    return toast(lastSubmitErr);
-  }
-  if (s.on === false) {
-    closeProc();
-    lastSubmitErr = 'Yeh service abhi Admin ne OFF ki hui hai.';
-    render();
-    isSubmitting = false;
-    return toast(lastSubmitErr);
-  }
-
-  // Strict server-synced wallet check (blocks zero balance orders)
-  await syncRemote(false);
-  const fp = finalPrice(s);
-  const userObjCheck = D.users.find(u => u.id === me.id) || me;
-  const bal = Number(userObjCheck.wallet || 0);
-  if (me.role !== 'admin' && (bal <= 0 || bal < fp)) {
-    closeProc();
-    isSubmitting = false;
-    lastSubmitErr = `Insufficient Wallet Balance (${rupee(bal)}). Minimum ${rupee(fp)} chahiye. Pehle Add Money karein.`;
-    render();
-    return toast('Balance kam hai — zero balance par order allowed nahi');
-  }
+  if (!s || s.archived || s.on === false) { isSubmitting = false; return toast('Service unavailable hai'); }
 
   const formData = {}, apiPayload = {};
-  const fields = s.fields || [];
-  for (let i = 0; i < fields.length; i++) {
-    const f = fields[i];
-    const el = $('#sf_' + i);
+  for (let i = 0; i < (s.fields || []).length; i++) {
+    const f = s.fields[i], el = $('#sf_' + i);
     if (!el) continue;
     const isFile = f.type === 'file';
     const rawVal = isFile ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
-    if (f.req && !rawVal) {
-      lastSubmitErr = `${f.label} zaroori hai.`;
-      closeProc();
-      isSubmitting = false;
-      render();
-      return toast(lastSubmitErr);
-    }
+    if (f.req && !rawVal) { isSubmitting = false; return toast(`${f.label} zaroori hai.`); }
     let val = rawVal;
     if (isFile && el.files && el.files[0]) {
       const fileObj = el.files[0];
-      if (fileObj.size > 350 * 1024) {
-        val = `[File: ${fileObj.name} (${Math.round(fileObj.size/1024)}KB)]`;
-      } else {
-        val = await new Promise(r => {
-          const fr = new FileReader();
-          fr.onload = () => r(fr.result);
-          fr.onerror = () => r(fileObj.name);
-          fr.readAsDataURL(fileObj);
-        });
-      }
+      if (fileObj.size > 8 * 1024 * 1024) { isSubmitting = false; return toast('File 8 MB se chhoti honi chahiye'); }
+      val = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(fileObj.name); fr.readAsDataURL(fileObj); });
     }
     formData[f.label] = val;
     if (val) apiPayload[f.param || f.label] = val;
   }
 
-  const userObj = D.users.find(u => u.id === me.id) || me;
-  userObj.wallet = Math.max(0, Number(userObj.wallet || 0) - fp);
-  me.wallet = userObj.wallet;
+  try {
+    // The server atomically saves the order and debits wallet before any API call.
+    const requestKey = `${me.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const createdRes = await fetch('/api/orders/submit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: me.id, sid: s.id, requestKey, formData, apiPayload })
+    });
+    const created = await createdRes.json().catch(() => ({}));
+    if (!createdRes.ok || !created.ok || !created.order) {
+      isSubmitting = false;
+      if (created.wallet !== undefined) me.wallet = Number(created.wallet);
+      closeProc(); render();
+      return toast(created.error || 'Order server par save nahi hua. Wallet debit nahi kiya gaya.');
+    }
+    const order = created.order;
+    me.wallet = Number(created.wallet ?? me.wallet);
+    await syncRemote(false);
+    lastSubmitMsg = `Order #${order.id} submit ho gaya. Admin queue me ${s.isApi ? 'processing' : 'pending'} hai.`;
 
-  const ordId = nextId('ORD', 6);
-  const newOrder = {
-    id: ordId, sid: s.id, sname: s.name, uid: me.id, uname: me.u,
-    price: fp, formData, apiPayload, isApi: !!s.isApi,
-    status: s.isApi ? 'Processing' : 'Pending',
-    errorMsg: '', t: now()
-  };
-
-  if (!Array.isArray(D.walletTxns)) D.walletTxns = [];
-  D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Debit', amt: fp, reason: `Order #${ordId} (${s.name})`, t: now() });
-
-  if (s.isApi && s.apiEndpoint) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch('/api/quizella-proxy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: s.apiEndpoint, payload: apiPayload, orderId: ordId }),
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      const aj = await res.json().catch(() => ({ ok: false, error: 'Invalid API response' }));
-      if (res.ok && aj && aj.ok) {
-        newOrder.status = 'Completed';
-        newOrder.apiResult = aj.data;
-        lastSubmitMsg = `Order #${ordId} API se Completed ho gaya.`;
-        pushUserNotification(me.id, 'Order Completed', `Aapka order #${ordId} (${s.name}) complete ho gaya hai.`, 'success');
-      } else {
-        userObj.wallet = Number(userObj.wallet || 0) + fp;
-        me.wallet = userObj.wallet;
-        newOrder.status = 'Rejected';
-        newOrder.errorMsg = (aj && (aj.error || aj.message)) || 'API failed (auto-refunded)';
-        lastSubmitErr = `API Error: ${newOrder.errorMsg} — ₹${fp} wallet me auto-refund ho gaya.`;
-        D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Refund', amt: fp, reason: `Auto-refund #${ordId}`, t: now() });
-        pushUserNotification(me.id, 'API Error / Auto-Refund', `Order #${ordId} fail hua (${newOrder.errorMsg}). ₹${fp} refund kiya gaya.`, 'error');
+    if (s.isApi && s.apiEndpoint) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+        const apiRes = await fetch('/api/quizella-proxy', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: s.apiEndpoint, payload: apiPayload, orderId: order.id }), signal: controller.signal
+        });
+        clearTimeout(timer);
+        const apiJson = await apiRes.json().catch(() => ({ ok: false, error: 'Invalid API response' }));
+        if (apiRes.ok && apiJson && apiJson.ok === true) {
+          const finalize = await fetch('/api/orders/api-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, ok: true, result: apiJson.data }) });
+          if (!finalize.ok) throw new Error('API result save failed');
+          lastSubmitMsg = `Order #${order.id} API se successful ho gaya. Amount refund nahi hua.`;
+          order.apiResult = apiJson.data;
+        } else {
+          const err = (apiJson && (apiJson.error || apiJson.message)) || 'API failed';
+          const failRes = await fetch('/api/orders/api-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, ok: false, error: err }) });
+          if (!failRes.ok) throw new Error('API failure status save nahi hua');
+          lastSubmitErr = `API response error: ${err}. Amount hold par hai; Admin ke Reject karne par hi refund hoga.`;
+        }
+      } catch (apiErr) {
+        const msg = apiErr && apiErr.name === 'AbortError' ? 'API timeout' : (apiErr && apiErr.message) || 'Network error';
+        const failRes = await fetch('/api/orders/api-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, ok: false, error: msg }) });
+        if (!failRes.ok) lastSubmitErr = `API result pending save: ${msg}. Admin se status check karwayein.`;
+        else lastSubmitErr = `API response pending: ${msg}. Amount hold par hai; Admin ke Reject karne par hi refund hoga.`;
       }
-    } catch (e) {
-      userObj.wallet = Number(userObj.wallet || 0) + fp;
-      me.wallet = userObj.wallet;
-      newOrder.status = 'Rejected';
-      newOrder.errorMsg = (e && e.name === 'AbortError') ? 'API timeout' : (e && e.message) || 'Network error';
-      lastSubmitErr = `API Error: ${newOrder.errorMsg} — ₹${fp} wallet me auto-refund ho gaya.`;
-      D.walletTxns.unshift({ id: 'TXN' + Date.now().toString().slice(-6), uid: me.id, uname: me.u, type: 'Refund', amt: fp, reason: `Auto-refund #${ordId}`, t: now() });
-      pushUserNotification(me.id, 'API Error / Auto-Refund', `Order #${ordId} fail hua (${newOrder.errorMsg}). ₹${fp} refund kiya gaya.`, 'error');
     }
-  } else {
-    newOrder.status = 'Pending';
-    lastSubmitMsg = `Order #${ordId} submit ho gaya (Pending).`;
-    pushUserNotification(me.id, 'Order Submitted', `Aapka order #${ordId} (${s.name}) Pending queue me hai.`, 'info');
-  }
-
-  D.orders.unshift(newOrder);
-  recordAuditLog('Order Submit', `#${ordId} ${s.name} -> ${newOrder.status}`);
-  sendTgAlert(`🆕 <b>New Order #${ordId}</b>\nUser: ${me.name} (${me.u})\nMobile: ${me.mobile || '-'}\nService: ${s.name}\nAmount: ₹${fp}\nStatus: ${newOrder.status}`);
-  try { localStorage.setItem('pp_local_backup', JSON.stringify({ t: Date.now(), data: D })); } catch (e) {}
-
-  await syncRemote(true);
-  closeProc();
-  toast(lastSubmitErr || lastSubmitMsg);
-  isSubmitting = false;
-  view = 'orders';
-  render();
-
-  if (s.isApi) {
-    const resObj = newOrder.apiResult;
-    const prettyJson = resObj ? esc(JSON.stringify(resObj, null, 2).slice(0, 2400)) : esc(newOrder.errorMsg || 'No response');
-    const smDone = $('#searchModal');
-    if (smDone) {
-      smDone.innerHTML = `
-      <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
-        <div class="modal-box" style="max-width:560px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <h3>${newOrder.status==='Completed'?'✅ API Response':'❌ API Error / Refunded'} — #${esc(ordId)}</h3>
-            <button class="btn s dark" onclick="$('#searchModal').innerHTML=''">✕</button>
-          </div>
-          <pre class="json-box" style="max-height:320px;overflow:auto">${prettyJson}</pre>
-          <button class="btn g" style="width:100%;margin-top:10px" onclick="$('#searchModal').innerHTML=''">OK</button>
-        </div>
-      </div>`;
-    }
+    await syncRemote(false);
+    const freshOrder = (D.orders || []).find(x => x.id === order.id);
+    if (freshOrder && freshOrder.status === 'Completed') lastSubmitMsg = `Order #${order.id} successful. Amount wallet se debit hi rahega.`;
+    if (freshOrder && freshOrder.status === 'Processing' && freshOrder.errorMsg) lastSubmitErr = `Order #${order.id} Admin review me hai. Amount hold par hai; Reject hone par hi refund hoga.`;
+    sendTgAlert(`🆕 <b>Order #${order.id}</b>\nUser: ${me.name} (${me.u})\nService: ${s.name}\nAmount: ₹${order.price}\nStatus: ${freshOrder ? freshOrder.status : order.status}`);
+    closeProc();
+    isSubmitting = false;
+    view = 'orders'; render();
+    toast(lastSubmitErr || lastSubmitMsg);
+  } catch (e) {
+    closeProc(); isSubmitting = false;
+    await syncRemote(false);
+    render();
+    toast('Order submit error: ' + ((e && e.message) || 'Network error'));
   }
 }
 
@@ -2478,394 +2395,3 @@ ordersTable = function(list) {
     </div>`).join('');
   return html + `<div style="margin-top:10px;padding:10px 12px;border:1px solid #bfd3f0;border-radius:12px;background:#f4f8ff"><b>📄 API PDF Downloads</b>${btns}</div>`;
 };
-
-
-/* ============================================================
-   DATAWORK PRO / FAST PRINT PORTAL — ADDITIVE ADMIN SUITE
-   Existing server.js API Gateway and Razorpay routes are not changed.
-   ============================================================ */
-(function installAdminSuite() {
-  const baseAdminPanelView = adminPanelView;
-  const adminSuiteTabs = [
-    ['dashboard', 'Dashboard'],
-    ['users', 'Users & Accounts'],
-    ['orders', 'Orders'],
-    ['complaints', 'Complaints'],
-    ['wallet', 'Wallet & Ledger'],
-    ['payments', 'Payment Requests'],
-    ['api_svc', 'API Services'],
-    ['manual_svc', 'Manual Services'],
-    ['kyc', 'KYC Review'],
-    ['login_history', 'Login History'],
-    ['api_logs', 'API / Error Logs'],
-    ['providers', 'API Providers'],
-    ['commissions', 'Commission'],
-    ['coupons', 'Coupons'],
-    ['notices', 'Notices & Alerts'],
-    ['premium', 'Premium Services'],
-    ['roles', 'Roles & Permissions'],
-    ['web_settings', 'Website Settings'],
-    ['admin_settings', 'Admin Profile'],
-    ['reports', 'Reports'],
-    ['backup', 'Backup & Logs']
-  ];
-
-  function adminSuiteHeader() {
-    const counts = {
-      pending: (D.orders || []).filter(o => o.status === 'Pending' || o.status === 'Processing').length,
-      pay: (D.pays || []).filter(p => p.status === 'Pending').length,
-      kyc: (D.users || []).filter(u => u.kycStatus === 'Pending').length
-    };
-    return `<div class="pp-admin-suite-head">
-      <div><small>SECURE CONTROL CENTER</small><h2>⚡ System Gateway</h2><p>Admin Control • Live Operations • Audit Trail</p></div>
-      <div class="pp-admin-shortcuts">
-        <button class="btn s" onclick="adminTab='orders';render()">📦 Orders ${counts.pending}</button>
-        <button class="btn s" onclick="adminTab='payments';render()">💳 Payments ${counts.pay}</button>
-        <button class="btn s" onclick="adminTab='kyc';render()">🪪 KYC ${counts.kyc}</button>
-        <button class="btn s dark" onclick="view='cust_preview';render()">👁 Client Preview</button>
-      </div>
-    </div>`;
-  }
-
-  adminPanelView = function () {
-    const users = D.users || [], orders = D.orders || [];
-    const completed = orders.filter(o => o.status === 'Completed');
-    const rejected = orders.filter(o => o.status === 'Rejected');
-    const pending = orders.filter(o => o.status === 'Pending');
-    const processing = orders.filter(o => o.status === 'Processing');
-    const revenue = completed.reduce((n, o) => n + Number(o.price || 0), 0);
-    const walletTotal = users.reduce((n, u) => n + Number(u.wallet || 0), 0);
-    const knownTabs = new Set(['dashboard','users','orders','wallet','payments','api_svc','manual_svc','web_settings','admin_settings','reports','backup','complaints']);
-    if (!knownTabs.has(adminTab) && !['kyc','login_history','api_logs','providers','commissions','coupons','notices','premium','roles'].includes(adminTab)) adminTab = 'dashboard';
-    let content = '';
-    if (['dashboard','users','orders','wallet','payments','api_svc','manual_svc','web_settings','admin_settings','reports','backup','complaints'].includes(adminTab)) {
-      content = baseAdminPanelView();
-      // Base renderer includes its own navigation; remove that duplicate while retaining its active content.
-      content = content.replace(/<div class="admin-tabs">[\s\S]*?<\/div>\s*/, '');
-    } else {
-      const renderers = {
-        kyc: adminSuiteKyc,
-        login_history: adminSuiteLoginHistory,
-        api_logs: adminSuiteApiLogs,
-        providers: adminSuiteProviders,
-        commissions: adminSuiteCommissions,
-        coupons: adminSuiteCoupons,
-        notices: adminSuiteNotices,
-        premium: adminSuitePremium,
-        roles: adminSuiteRoles
-      };
-      content = renderers[adminTab]();
-    }
-    const topStats = `<div class="stat-grid-4 pp-admin-stat-grid">
-      <div class="stat-card-v2 blue"><div class="stat-ico-circle">👥</div><div><small>Total Users</small><b>${users.length}</b></div></div>
-      <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${orders.length}</b></div></div>
-      <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending / Processing</small><b>${pending.length + processing.length}</b></div></div>
-      <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Completed Revenue</small><b>${rupee(revenue)}</b></div></div>
-    </div>
-    <div class="pp-admin-mini-stats">
-      <span>Completed <b>${completed.length}</b></span><span>Rejected <b>${rejected.length}</b></span>
-      <span>Wallet Total <b>${rupee(walletTotal)}</b></span><span>Pending Payments <b>${(D.pays||[]).filter(p=>p.status==='Pending').length}</b></span>
-    </div>`;
-    return `${adminSuiteHeader()}${topStats}
-      <nav class="pp-admin-nav">${adminSuiteTabs.map(([id,label]) =>
-        `<button class="${adminTab===id?'active':''}" onclick="adminTab='${id}';render()">${label}</button>`
-      ).join('')}</nav>${content}`;
-  };
-
-  function adminSuiteProviders() {
-    const groups={};
-    (D.services||[]).filter(s=>s.isApi&&!s.archived).forEach(s=>{
-      const key=s.provider||'unspecified'; groups[key]=groups[key]||[]; groups[key].push(s);
-    });
-    return `<div class="card"><h3>🔌 API Provider Management</h3><p class="pp-admin-muted">Provider inventory and service mapping. Existing proxy, credentials and gateway routing are left untouched.</p>
-      ${Object.entries(groups).map(([provider,services])=>`<div class="pp-provider-block"><h4>${esc(provider)} · ${services.length} services</h4><div class="tw"><table><tr><th>Service</th><th>Endpoint</th><th>Price</th><th>Enabled</th></tr>${services.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${esc(s.apiEndpoint||'-')}</code></td><td>${rupee(s.price)}</td><td>${s.on===false?'OFF':'ON'}</td></tr>`).join('')}</table></div></div>`).join('')||'<p>No API provider services configured.</p>'}
-    </div>`;
-  }
-
-  function adminSuiteKyc() {
-    const list = (D.users || []).filter(u => u.kycStatus || u.kycData);
-    return `<div class="card"><h3>🪪 KYC Management</h3><p class="pp-admin-muted">KYC records are stored per user. Review documents only when the customer has provided consent.</p>
-      <div class="tw"><table><tr><th>User</th><th>Mobile</th><th>KYC Status</th><th>Submitted</th><th>Action</th></tr>
-      ${list.map(u=>`<tr><td>${esc(u.name)} (${esc(u.u)})</td><td>${esc(u.mobile||'-')}</td><td><span class="tag ${u.kycStatus==='Approved'?'Completed':u.kycStatus==='Rejected'?'Rejected':'Pending'}">${esc(u.kycStatus||'Pending')}</span></td><td>${esc(u.kycUpdated||'-')}</td><td><button class="btn s g" onclick="adminSetKyc('${esc(u.id)}','Approved')">Approve</button> <button class="btn s r" onclick="adminSetKyc('${esc(u.id)}','Rejected')">Reject</button></td></tr>`).join('') || '<tr><td colspan="5">No KYC submissions yet.</td></tr>'}
-      </table></div></div>`;
-  }
-  window.adminSetKyc = async function(uid, status) {
-    await syncRemote(false);
-    const u = (D.users||[]).find(x=>x.id===uid); if(!u) return toast('User not found');
-    u.kycStatus = status; u.kycUpdated = now();
-    recordAuditLog('KYC Review', `${uid} -> ${status}`);
-    pushUserNotification(uid, 'KYC Update', `Your KYC status: ${status}`, status==='Approved'?'success':'error');
-    await syncRemote(true); render(); toast(`KYC ${status}`);
-  };
-
-  function adminSuiteLoginHistory() {
-    const rows = (D.loginHistory || []).slice(0,200);
-    return `<div class="card"><h3>🔐 Login History</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Role</th><th>Result</th><th>Device</th></tr>
-      ${rows.map(x=>`<tr><td>${esc(x.t)}</td><td>${esc(x.user)}</td><td>${esc(x.role)}</td><td>${esc(x.result)}</td><td>${esc(x.device||'-')}</td></tr>`).join('')||'<tr><td colspan="5">No login records collected yet.</td></tr>'}
-      </table></div></div>`;
-  }
-  function adminSuiteApiLogs() {
-    const rows = (D.logs || []).filter(x=>/api|gateway|service|error|proxy/i.test(`${x.action} ${x.detail}`)).slice(0,200);
-    return `<div class="card"><h3>⚡ API / Gateway Audit Logs</h3><p class="pp-admin-muted">This screen reads portal audit entries. It does not change or intercept the existing API Gateway.</p><div class="tw"><table><tr><th>Time</th><th>Action</th><th>Detail</th><th>By</th></tr>
-      ${rows.map(x=>`<tr><td>${esc(x.t)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td><td>${esc(x.by)}</td></tr>`).join('')||'<tr><td colspan="4">No matching logs.</td></tr>'}
-      </table></div></div>`;
-  }
-  function adminSuiteCommissions() {
-    const rows = (D.users||[]).filter(u=>u.role!=='admin');
-    return `<div class="card"><h3>📈 Commission Management</h3><p class="pp-admin-muted">Set a percentage commission for distributor/operator accounts. Existing service pricing is not altered.</p><div class="tw"><table><tr><th>User</th><th>Role</th><th>Commission %</th><th>Action</th></tr>
-      ${rows.map(u=>`<tr><td>${esc(u.name)} (${esc(u.u)})</td><td>${esc(u.role)}</td><td>${Number(u.commissionRate||0)}%</td><td><button class="btn s" onclick="adminSetCommission('${esc(u.id)}')">Edit</button></td></tr>`).join('')||'<tr><td colspan="4">No users.</td></tr>'}
-      </table></div></div>`;
-  }
-  window.adminSetCommission = async function(uid) {
-    const u=(D.users||[]).find(x=>x.id===uid); if(!u)return;
-    const raw=prompt('Commission percentage (0–100):',String(u.commissionRate||0));
-    if(raw===null)return; const n=Number(raw);
-    if(!Number.isFinite(n)||n<0||n>100)return toast('Enter a value from 0 to 100');
-    u.commissionRate=n; recordAuditLog('Commission',`${uid} -> ${n}%`);
-    await syncRemote(true); render(); toast('Commission updated');
-  };
-
-  function adminSuiteCoupons() {
-    const coupons = (D.settings.coupons || []);
-    return `<div class="card"><h3>🎟 Coupon / Discount Management</h3><div class="admin-grid-3">
-      <div><label>Coupon Code</label><input id="pp_coupon_code" placeholder="WELCOME10"></div>
-      <div><label>Discount %</label><input id="pp_coupon_pct" type="number" min="1" max="90" value="10"></div>
-      <div><label>Usage Limit</label><input id="pp_coupon_limit" type="number" min="1" value="100"></div>
-      </div><button class="btn g" style="margin-top:10px" onclick="adminAddCoupon()">+ Create Coupon</button>
-      <div class="tw" style="margin-top:12px"><table><tr><th>Code</th><th>Discount</th><th>Limit</th><th>Used</th><th>Status</th><th>Action</th></tr>
-      ${coupons.map((c,i)=>`<tr><td>${esc(c.code)}</td><td>${Number(c.percent)}%</td><td>${Number(c.limit)}</td><td>${Number(c.used||0)}</td><td>${c.active?'Active':'Disabled'}</td><td><button class="btn s" onclick="adminToggleCoupon(${i})">${c.active?'Disable':'Enable'}</button> <button class="btn s r" onclick="adminDeleteCoupon(${i})">Delete</button></td></tr>`).join('')||'<tr><td colspan="6">No coupons created.</td></tr>'}
-      </table></div></div>`;
-  }
-  window.adminAddCoupon = async function() {
-    const code=($('#pp_coupon_code').value||'').trim().toUpperCase();
-    const percent=Number($('#pp_coupon_pct').value), limit=Number($('#pp_coupon_limit').value);
-    if(!/^[A-Z0-9_-]{3,24}$/.test(code)||percent<1||percent>90||limit<1)return toast('Check coupon code, discount and limit');
-    D.settings.coupons=D.settings.coupons||[];
-    if(D.settings.coupons.some(c=>c.code===code))return toast('Coupon already exists');
-    D.settings.coupons.push({code,percent,limit,used:0,active:true,created:now()});
-    recordAuditLog('Coupon Created',code); await syncRemote(true); render(); toast('Coupon created');
-  };
-  window.adminToggleCoupon = async function(i) { const c=(D.settings.coupons||[])[i]; if(!c)return; c.active=!c.active; await syncRemote(true); render(); };
-  window.adminDeleteCoupon = async function(i) { if(!confirm('Delete this coupon?'))return; D.settings.coupons.splice(i,1); await syncRemote(true); render(); };
-
-  function adminSuiteNotices() {
-    return `<div class="card"><h3>📣 Notice & Notification Center</h3><label>Send To</label><select id="pp_notice_target"><option value="ALL">All users</option>${(D.users||[]).map(u=>`<option value="${esc(u.id)}">${esc(u.name)} (${esc(u.role)})</option>`).join('')}</select>
-      <label>Title</label><input id="pp_notice_title" placeholder="Important update">
-      <label>Message</label><textarea id="pp_notice_msg" rows="4" placeholder="Write notification..."></textarea>
-      <button class="btn g" style="margin-top:10px" onclick="adminSendSuiteNotice()">Send Notification</button></div>`;
-  }
-  window.adminSendSuiteNotice = async function() {
-    const target=$('#pp_notice_target').value, title=($('#pp_notice_title').value||'').trim(), msg=($('#pp_notice_msg').value||'').trim();
-    if(!title||!msg)return toast('Title and message are required');
-    if(!Array.isArray(D.notifications))D.notifications=[];
-    if(target==='ALL') (D.users||[]).forEach(u=>pushUserNotification(u.id,title,msg,'info'));
-    else pushUserNotification(target,title,msg,'info');
-    recordAuditLog('Notification Sent',`${target}: ${title}`);
-    await syncRemote(true); render(); toast('Notification sent');
-  };
-
-  function adminSuitePremium() {
-    const rows=(D.services||[]).filter(s=>!s.archived);
-    return `<div class="card"><h3>👑 Premium Service Management</h3><div class="tw"><table><tr><th>Service</th><th>Price</th><th>Premium</th><th>Visibility</th><th>Action</th></tr>
-      ${rows.map(s=>`<tr><td>${esc(s.name)}</td><td>${rupee(s.price)}</td><td>${s.premiumDark?'Premium':'Standard'}</td><td>${s.visCust===false?'Hidden':'Visible'}</td><td><button class="btn s" onclick="adminTogglePremium('${esc(s.id)}')">Toggle Premium</button></td></tr>`).join('')}</table></div></div>`;
-  }
-  window.adminTogglePremium = async function(id) { const s=D.services.find(x=>x.id===id); if(!s)return; s.premiumDark=!s.premiumDark; recordAuditLog('Premium Service',`${id} -> ${s.premiumDark}`); await syncRemote(true); render(); };
-
-  function adminSuiteRoles() {
-    return `<div class="card"><h3>🛡 Role & Permission Management</h3><p class="pp-admin-muted">Role labels and access notes. Server-side authorization is not implemented in the current project; do not treat this UI as a security boundary.</p>
-      <div class="tw"><table><tr><th>Role</th><th>Current portal access</th><th>Notes</th></tr>
-      <tr><td>Admin</td><td>Full existing admin panel</td><td>Owner-controlled</td></tr>
-      <tr><td>Staff / Operator</td><td>Existing staff desk and order queue</td><td>Use least privilege</td></tr>
-      <tr><td>Distributor</td><td>Account label only</td><td>Dedicated distributor permissions require server-side enforcement</td></tr>
-      <tr><td>Customer / Client</td><td>Services, orders and own wallet UI</td><td>Customer role retained for backward compatibility</td></tr>
-      </table></div></div>`;
-  }
-
-  // Admin account management additions: create roles without overwriting existing users.
-  const originalUsersTab = adminUsersTab;
-  adminUsersTab = function() {
-    return `<div class="card" style="margin-bottom:12px"><h3>➕ Add Account</h3><div class="admin-grid-3">
-      <div><label>Full Name</label><input id="pp_new_name" placeholder="Name"></div>
-      <div><label>Username (unique)</label><input id="pp_new_user" placeholder="username"></div>
-      <div><label>Mobile (unique)</label><input id="pp_new_mobile" placeholder="10-digit mobile"></div>
-      <div><label>Password (min 8)</label><input id="pp_new_pass" type="password"></div>
-      <div><label>Role</label><select id="pp_new_role"><option value="customer">Client / Customer</option><option value="staff">Operator / Staff</option><option value="distributor">Distributor</option></select></div>
-      <div><label>Opening Wallet (₹)</label><input id="pp_new_wallet" type="number" min="0" value="0"></div>
-      </div><button class="btn g" style="margin-top:10px" onclick="adminCreateSuiteUser()">Create Account</button></div>
-      ${originalUsersTab()}`;
-  };
-  window.adminCreateSuiteUser = async function() {
-    const name=($('#pp_new_name').value||'').trim(), username=($('#pp_new_user').value||'').trim().toLowerCase();
-    const mobile=($('#pp_new_mobile').value||'').trim(), pass=$('#pp_new_pass').value||'';
-    const role=$('#pp_new_role').value, wallet=Number($('#pp_new_wallet').value||0);
-    if(!name||!username||pass.length<8||!Number.isFinite(wallet)||wallet<0)return toast('Please complete all fields; password min 8 characters');
-    if(mobile && !/^\d{10}$/.test(mobile))return toast('Mobile must be 10 digits');
-    await syncRemote(false);
-    if((D.users||[]).some(u=>String(u.u||'').toLowerCase()===username||(mobile&&u.mobile===mobile)))return toast('Username or mobile already registered');
-    const user={id:nextId(role==='staff'?'STF':'CUS',4),u:username,name,mobile,role,hash:await hash(pass),wallet,created:now(),isOnline:false,lastSeen:Date.now(),kycStatus:'Not Submitted'};
-    D.users.push(user);
-    if(wallet>0){D.walletTxns=D.walletTxns||[];D.walletTxns.unshift({id:'TXN'+Date.now(),uid:user.id,uname:user.u,type:'Credit',amt:wallet,reason:'Admin opening balance',t:now()});}
-    recordAuditLog('Account Created',`${user.id} ${role}`);
-    await syncRemote(true); render(); toast('Account created');
-  };
-
-  // Add Edit/Delete and KYC status controls to the existing user table without replacing existing actions.
-  const originalToggleLock = adminToggleUserLock;
-  window.adminDeleteSuiteUser = async function(uid) {
-    if(!confirm('Delete this account? User history and orders will remain for audit.'))return;
-    await syncRemote(false);
-    const u=(D.users||[]).find(x=>x.id===uid);
-    if(!u||u.role==='admin')return toast('Admin account cannot be deleted here');
-    u.deleted=true; u.locked=true; u.deletedAt=now();
-    recordAuditLog('User Deactivated',uid); await syncRemote(true); render(); toast('Account deactivated');
-  };
-  window.adminEditSuiteUser = async function(uid) {
-    const u=(D.users||[]).find(x=>x.id===uid); if(!u)return;
-    const name=prompt('Name:',u.name); if(name===null)return;
-    const mobile=prompt('Mobile:',u.mobile||''); if(mobile===null)return;
-    if(mobile && !/^\d{10}$/.test(mobile))return toast('Mobile must be 10 digits');
-    if(mobile && D.users.some(x=>x.id!==uid&&x.mobile===mobile))return toast('Mobile already used');
-    u.name=name.trim()||u.name; u.mobile=mobile; recordAuditLog('User Edited',uid);
-    await syncRemote(true); render(); toast('User updated');
-  };
-
-  // Capture successful sign-ins for the new login-history view.
-  const originalCustLogin = custLogin;
-  custLogin = async function() {
-    await originalCustLogin();
-    if(me) {
-      D.loginHistory=D.loginHistory||[];
-      D.loginHistory.unshift({t:now(),user:me.u,role:me.role,result:'Success',device:navigator.userAgent.slice(0,90)});
-      D.loginHistory=D.loginHistory.slice(0,500); await syncRemote(true);
-    }
-  };
-  const originalSecretLogin = secretLogin;
-  secretLogin = async function() {
-    await originalSecretLogin();
-    if(me) {
-      D.loginHistory=D.loginHistory||[];
-      D.loginHistory.unshift({t:now(),user:me.u,role:me.role,result:'Success',device:navigator.userAgent.slice(0,90)});
-      D.loginHistory=D.loginHistory.slice(0,500); await syncRemote(true);
-    }
-  };
-
-
-  // Add safe account action shortcuts alongside the legacy user list.
-  const wrappedUsersTab = adminUsersTab;
-  adminUsersTab = function() {
-    const html = wrappedUsersTab();
-    const actionTable = `<div class="card" style="margin-top:12px"><h3>🧰 Account Actions</h3><div class="tw"><table><tr><th>User</th><th>Role</th><th>Account Actions</th></tr>
-      ${(D.users||[]).filter(u=>u.role!=='admin').map(u=>`<tr><td>${esc(u.name)} (${esc(u.u)})</td><td>${esc(u.role)}</td><td><button class="btn s" onclick="adminEditSuiteUser('${esc(u.id)}')">Edit</button> <button class="btn s r" onclick="adminDeleteSuiteUser('${esc(u.id)}')">Deactivate</button></td></tr>`).join('')}
-      </table></div></div>`;
-    return html + actionTable;
-  };
-
-  // Extend the existing System Gateway login to include distributor accounts.
-  secretDeskView = function() {
-    if (!secretModal) return '';
-    return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:420px"><h3 style="text-align:center;margin-bottom:10px">⚡ System Gateway</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto detect role</option><option value="admin">Admin</option><option value="staff">Operator / Staff</option><option value="distributor">Distributor</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Enter Gateway</button></div></div>`;
-  };
-  secretLogin = async function() {
-    const username=($('#sec_u').value||'').trim().toLowerCase();
-    const password=$('#sec_p').value||'';
-    const selected=($('#sec_role')&&$('#sec_role').value)||'auto';
-    if(!username||!password)return toast('Username and password required');
-    await syncRemote(false);
-    const digest=await hash(password);
-    const allowed=['admin','staff','distributor'];
-    const user=(D.users||[]).find(u=>allowed.includes(u.role)&&String(u.u||'').toLowerCase()===username&&u.hash===digest);
-    if(!user)return toast('Invalid Gateway credentials');
-    if(selected!=='auto'&&user.role!==selected)return toast(`This account belongs to ${user.role}`);
-    if(user.locked||user.deleted)return toast('Account is blocked or inactive');
-    persistMeSession(user); secretModal=false; view='dash'; adminTab=user.role==='admin'?'dashboard':'orders';
-    D.loginHistory=D.loginHistory||[];
-    D.loginHistory.unshift({t:now(),user:user.u,role:user.role,result:'Success',device:navigator.userAgent.slice(0,90)});
-    D.loginHistory=D.loginHistory.slice(0,500);
-    await syncRemote(true); render();
-  };
-
-  // Ensure a rejected manual order gets one explicit refund ledger entry, never a second refund.
-  const oldSaveReject = saveOrderRejectReason;
-  saveOrderRejectReason = async function(id) {
-    const before=(D.orders||[]).find(o=>o.id===id);
-    const shouldRefund=!!before && before.status!=='Rejected';
-    await oldSaveReject(id);
-    if(shouldRefund) {
-      const o=(D.orders||[]).find(x=>x.id===id);
-      if(o && o.status==='Rejected') {
-        D.walletTxns=D.walletTxns||[];
-        D.walletTxns.unshift({id:'TXN'+Date.now(),uid:o.uid,uname:o.uname,type:'Refund',amt:Number(o.price||0),reason:`Reject refund #${id}`,t:now()});
-        await syncRemote(true);
-      }
-    }
-  };
-  const oldAdminOrderStatus = adminOrderStatus;
-  adminOrderStatus = async function(id,status) {
-    const before=(D.orders||[]).find(o=>o.id===id);
-    const shouldRefund=status==='Rejected' && before && before.status!=='Rejected';
-    await oldAdminOrderStatus(id,status);
-    if(shouldRefund) {
-      const o=(D.orders||[]).find(x=>x.id===id);
-      if(o && o.status==='Rejected') {
-        D.walletTxns=D.walletTxns||[];
-        D.walletTxns.unshift({id:'TXN'+Date.now(),uid:o.uid,uname:o.uname,type:'Refund',amt:Number(o.price||0),reason:`Reject refund #${id}`,t:now()});
-        await syncRemote(true);
-      }
-    }
-  };
-
-  // Prevent duplicate local form submissions and normalize username/mobile comparisons.
-  const originalCustReg = custReg;
-  custReg = async function() {
-    const u=($('#reg_u')?.value||'').trim().toLowerCase();
-    const m=($('#reg_m')?.value||'').trim();
-    if((D.users||[]).some(x=>String(x.u||'').toLowerCase()===u||(m&&x.mobile===m)))return toast('Username or mobile already registered');
-    return originalCustReg();
-  };
-
-
-/* Distributor workspace: scoped customer and order overview. */
-function ppDistributorPanel() {
-  const mine=(D.users||[]).filter(u=>u.distributorId===me.id && !u.deleted);
-  const ids=new Set(mine.map(u=>u.id));
-  const orders=(D.orders||[]).filter(o=>ids.has(o.uid));
-  const comm=orders.filter(o=>o.status==='Completed').reduce((n,o)=>n+Number(o.price||0)*Number(me.commissionRate||0)/100,0);
-  return `<div class="pp-admin-suite-head"><div><small>PARTNER WORKSPACE</small><h2>🤝 Distributor Dashboard</h2><p>Manage your linked clients and track their orders.</p></div><div class="pp-admin-shortcuts"><span class="pp-admin-mini-stats">Wallet: <b>${rupee(me.wallet)}</b></span></div></div>
-  <div class="stat-grid-4">
-    <div class="stat-card-v2 blue"><div class="stat-ico-circle">👥</div><div><small>My Clients</small><b>${mine.length}</b></div></div>
-    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Client Orders</small><b>${orders.length}</b></div></div>
-    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${orders.filter(o=>o.status==='Pending'||o.status==='Processing').length}</b></div></div>
-    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Indicative Commission</small><b>${rupee(comm)}</b></div></div>
-  </div>
-  <div class="card"><h3>➕ Create Client Account</h3><div class="admin-grid-3">
-    <div><label>Client Name</label><input id="pp_dist_name" placeholder="Full name"></div>
-    <div><label>Username</label><input id="pp_dist_user" placeholder="unique username"></div>
-    <div><label>Mobile</label><input id="pp_dist_mobile" placeholder="10-digit mobile"></div>
-    <div><label>Password</label><input id="pp_dist_pass" type="password" placeholder="Minimum 8 characters"></div>
-  </div><button class="btn g" style="margin-top:10px" onclick="ppDistributorCreateClient()">Create Client</button></div>
-  <div class="card"><h3>My Clients</h3><div class="tw"><table><tr><th>Name</th><th>Username</th><th>Mobile</th><th>Wallet</th><th>Status</th></tr>
-  ${mine.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.u)}</td><td>${esc(u.mobile||'-')}</td><td>${rupee(u.wallet)}</td><td>${u.locked?'Blocked':'Active'}</td></tr>`).join('')||'<tr><td colspan="5">No linked clients yet.</td></tr>'}
-  </table></div></div>
-  <div class="card"><h3>Client Orders</h3><div class="tw"><table><tr><th>Order</th><th>Client</th><th>Service</th><th>Amount</th><th>Status</th><th>Date</th></tr>
-  ${orders.slice(0,100).map(o=>`<tr><td>${esc(o.id)}</td><td>${esc(o.uname)}</td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td>${esc(o.status)}</td><td>${esc(o.t)}</td></tr>`).join('')||'<tr><td colspan="6">No orders yet.</td></tr>'}
-  </table></div></div>`;
-}
-window.ppDistributorCreateClient = async function() {
-  const name=($('#pp_dist_name').value||'').trim(), u=($('#pp_dist_user').value||'').trim().toLowerCase();
-  const mobile=($('#pp_dist_mobile').value||'').trim(), pass=$('#pp_dist_pass').value||'';
-  if(!name||!u||pass.length<8||!/^\d{10}$/.test(mobile))return toast('Enter name, unique username, 10-digit mobile and password (8+ chars)');
-  await syncRemote(false);
-  if((D.users||[]).some(x=>String(x.u||'').toLowerCase()===u||x.mobile===mobile))return toast('Username or mobile already exists');
-  const client={id:nextId('CUS',4),u,name,mobile,role:'customer',hash:await hash(pass),wallet:0,created:now(),distributorId:me.id,kycStatus:'Not Submitted'};
-  D.users.push(client); recordAuditLog('Distributor Client Created',`${me.id} -> ${client.id}`);
-  await syncRemote(true); render(); toast('Client account created');
-};
-const ppOriginalGetViewContent = getViewContent;
-getViewContent = function() {
-  if(me && me.role==='distributor' && view==='dash') return ppDistributorPanel();
-  return ppOriginalGetViewContent();
-};
-
-})();
-
-/* Premium admin suite styling */
