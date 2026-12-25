@@ -444,7 +444,3 @@ const cat = $('#adm_api_cat').value || 'manual';
 const fields = (Array.isArray(doc.parameters) ? doc.parameters : [])
 .filter(p => p && p.name && String(p.name).toLowerCase() !== 'api_key')
 .map(p => ({ label: String(p.desc || p.name).slice(0, 48), param: String(p.name), type: 'text', placeholder: String(p.value || p.name), req: !!p.required }));
-
-D.services.push({
-id: nextId('SRV', 4), name, price, discount: 0, commission: 0,
-icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Zap/3D/zap_3d.png',
