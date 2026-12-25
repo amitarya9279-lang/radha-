@@ -836,7 +836,7 @@ function adoptState(data, r) {
   }
 }
 
-async function fetchWithTimeout(url, opts = {}, ms = 6000) {
+async function fetchWithTimeout(url, opts = {}, ms = 8000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -857,10 +857,20 @@ async function syncRemote(push = false) {
       }, 15000);
       let j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        // Conflict hone par latest state fetch karke 1 retry
-        const freshRes = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 6000);
+        // Conflict hone par server se latest rev + users/orders merge karke retry
+        const freshRes = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 8000);
         const fresh = await freshRes.json().catch(() => ({}));
         if (fresh && fresh.rev) {
+          if (fresh.data && Array.isArray(fresh.data.users)) {
+            fresh.data.users.forEach(fu => {
+              if (!D.users.some(lu => lu.id === fu.id || lu.u === fu.u)) D.users.push(fu);
+            });
+          }
+          if (fresh.data && Array.isArray(fresh.data.orders)) {
+            fresh.data.orders.forEach(fo => {
+              if (!D.orders.some(lo => lo.id === fo.id)) D.orders.push(fo);
+            });
+          }
           D.rev = fresh.rev;
           res = await fetchWithTimeout('/api/state', {
             method: 'PUT',
@@ -874,7 +884,7 @@ async function syncRemote(push = false) {
       if (j.rev) D.rev = j.rev;
       return true;
     }
-    const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 6000);
+    const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 8000);
     const j = await res.json();
     rzpReady = !!j.rzpReady; quizellaReady = !!j.quizellaReady;
     if (j.data) adoptState(j.data, j.rev);
@@ -929,13 +939,18 @@ function installBrightBluePortalTheme() {
   document.head.appendChild(style);
 }
 
+// Background sync only (no forced render while typing or on login page)
 function startSafeBackgroundPoll() {
   if (window.__ppSafePoll) clearInterval(window.__ppSafePoll);
   window.__ppSafePoll = setInterval(async () => {
     if (!me || isSubmitting) return;
     await syncRemote(false);
-    if (me && !isSubmitting) render();
-  }, 15000);
+    // Sirf admin orders/users view me aur jab koi input focused na ho tabhi refresh karein
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (me && (me.role === 'admin' || me.role === 'staff') && !isSubmitting && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      render();
+    }
+  }, 20000);
 }
 
 async function init() {
@@ -951,8 +966,12 @@ async function init() {
   if (sid) me = D.users.find(u => u.id === sid) || null;
   render();
   await syncRemote(false);
-  if (sid) me = D.users.find(u => u.id === sid) || me;
-  render();
+  if (sid) {
+    const found = D.users.find(u => u.id === sid);
+    if (found) me = found;
+  }
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) render();
   startSafeBackgroundPoll();
 }
 
