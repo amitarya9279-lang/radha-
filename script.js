@@ -912,9 +912,7 @@ async function adminAddApiFromJson() {
   await syncRemote(true);
   toast(`API Service added: ${name}`);
   render();
-}
-
-async function adminAddManualService() {
+}async function adminAddManualService() {
   const name = ($('#adm_man_name').value || '').trim();
   if (!name) return toast('Service name zaroori hai');
   const price = Number($('#adm_man_price').value || 0);
@@ -1816,4 +1814,15 @@ async function startRazorpayPayment() {
 }
 
 function ordersTable(list) {
-  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Type</th><th>Price</th><th>Status</th><th>Result / Reason</th></tr>${list.map(o => {
+    const hasImg = !!o.resultImage;
+    const reasonHtml = o.status === 'Rejected'
+      ? `<span style="color:#dc2626;font-weight:700">${esc(o.rejectReason || o.errorMsg || 'Rejected')}</span>`
+      : hasImg
+        ? `<a href="${o.resultImage}" download="${esc(o.resultFileName || (o.id + '.png'))}" class="btn s g">⬇ Download File</a>`
+        : `<small style="color:var(--mut)">${esc(o.adminNote || '-')}</small>`;
+    return `<tr><td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${o.isApi?'API':'Manual'}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td><td>${reasonHtml}</td></tr>`;
+  }).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
+}
+
+window.addEventListener('DOMContentLoaded', init);
