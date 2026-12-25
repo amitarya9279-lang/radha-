@@ -385,10 +385,6 @@ async function hash(p) {
   return t;
 }
 
-// Niji jaankari nikalne / badalne wali services band hain
-const BLOCKED_IDS = ['10','12','13','14','15','21','22','23','24','25','26','27','28','29','32','33','34','35','36','37','38','39'].map(n => 'SRV00' + n);
-const BLOCKED_ENDPOINTS = SEED_SERVICES.filter(s => BLOCKED_IDS.includes(s.id)).map(s => s.apiEndpoint.toLowerCase());
-
 function ensureSeedServices() {
   if (!Array.isArray(D.services)) D.services = [];
   const norm = str => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -396,12 +392,6 @@ function ensureSeedServices() {
     const idx = D.services.findIndex(s => s && (s.id === seed.id || norm(s.name) === norm(seed.name)));
     if (idx > -1) D.services[idx] = { ...D.services[idx], ...seed };
     else D.services.push(JSON.parse(JSON.stringify(seed)));
-  });
-  D.services.forEach(s => {
-    if (s && (BLOCKED_IDS.includes(s.id) || BLOCKED_ENDPOINTS.includes(String(s.apiEndpoint || '').toLowerCase()))) {
-      s.on = false;
-      s.archived = true;
-    }
   });
 }
 
@@ -584,7 +574,6 @@ async function custLogin() {
     user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
   }
   if (!user) return toast('Galat login details');
-  if (user.locked) return toast('Aapka account block hai. Admin se sampark karein.');
   me = user;
   sessionStorage.setItem('pp_me', me.id);
   view = 'dash';
@@ -1608,18 +1597,15 @@ async function submitOrder(id) {
       </div>
     </div>`;
   }
-  const closeProc = () => { const m = $('#searchModal'); if (m) m.innerHTML = ''; };
-  if (!me) { closeProc(); isSubmitting = false; return toast('Pehle login karein'); }
+  if (!me) { isSubmitting = false; return toast('Pehle login karein'); }
   const s = D.services.find(x => x.id === id);
   if (!s || s.archived) {
-    closeProc();
     lastSubmitErr = 'Service unavailable hai.';
     render();
     isSubmitting = false;
     return toast(lastSubmitErr);
   }
   if (s.on === false) {
-    closeProc();
     lastSubmitErr = 'Yeh service abhi Admin ne OFF ki hui hai.';
     render();
     isSubmitting = false;
@@ -1628,7 +1614,6 @@ async function submitOrder(id) {
   const fp = finalPrice(s);
   const bal = Number(me.wallet || 0);
   if (me.role !== 'admin' && bal < fp) {
-    closeProc();
     isSubmitting = false;
     lastSubmitErr = `Wallet balance kam hai (${rupee(bal)} < ${rupee(fp)}). Pehle Add Money karein.`;
     render();
@@ -1645,8 +1630,6 @@ async function submitOrder(id) {
     const rawVal = isFile ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
     if (f.req && !rawVal) {
       lastSubmitErr = `${f.label} zaroori hai.`;
-      closeProc();
-      isSubmitting = false;
       render();
       return toast(lastSubmitErr);
     }
@@ -1733,7 +1716,6 @@ async function submitOrder(id) {
     // Manual order: instant confirmation, sync server in background with 1 silent retry
     lastSubmitMsg = `Order #${ordId} submit ho gaya hai! (Pending)`;
     toast(lastSubmitMsg);
-    closeProc();
     isSubmitting = false;
     view = 'orders';
     render();
@@ -1846,57 +1828,3 @@ function ordersTable(list) {
 }
 
 window.addEventListener('DOMContentLoaded', init);
-
-// --- ADDITIVE HELPERS FOR SCRIPT-PART1 (NO EXISTING CODE CHANGED) ---
-window.PP_ADDONS = window.PP_ADDONS || {};
-window.PP_ADDONS.part1 = {
-  normalizeEndpoint(ep) {
-    const raw = String(ep || '').trim();
-    if (!raw) return '';
-    try { return new URL(raw).pathname; } catch (e) { return raw.split('?')[0]; }
-  },
-  markAllNotificationsRead(userId) {
-    if (!Array.isArray(D.notifications)) return 0;
-    let count = 0;
-    D.notifications.forEach(n => {
-      if (!n.read && (!userId || n.uid === userId || n.uid === 'ALL')) {
-        n.read = true;
-        count += 1;
-      }
-    });
-    return count;
-  },
-  getServiceById(id) {
-    return (D.services || []).find(s => s && s.id === id) || null;
-  }
-};
-
-// --- ADDITIVE HELPERS FOR SCRIPT-PART2 (NO EXISTING CODE CHANGED) ---
-window.PP_ADDONS = window.PP_ADDONS || {};
-window.PP_ADDONS.part2 = {
-  exportOrdersCsv(filename = 'orders-export.csv') {
-    const rows = (D.orders || []).map(o => [
-      o.id || '', o.uid || '', o.uname || '', o.sname || '',
-      o.isApi ? 'API' : 'Manual', Number(o.price || 0), o.status || '', o.t || ''
-    ]);
-    const header = ['OrderID', 'UserID', 'Username', 'Service', 'Type', 'Price', 'Status', 'Time'];
-    const csv = [header, ...rows]
-      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-  },
-  startSafePoll(intervalMs = 20000) {
-    if (window.__ppSafePollTimer) clearInterval(window.__ppSafePollTimer);
-    window.__ppSafePollTimer = setInterval(async () => {
-      if (!me || isSubmitting) return;
-      const ok = await syncRemote(false);
-      if (ok) render();
-    }, intervalMs);
-    return window.__ppSafePollTimer;
-  }
-};
