@@ -397,6 +397,1063 @@ const SEED_SERVICES = [
 
 ];
 
+const ADDITIONAL_SERVICES = [
+  {
+    "id": "SRV0045",
+    "name": "Learning Licence PDF",
+    "price": 8,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png",
+    "cat": "exam",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 45,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/learning_licence_pdf.php",
+    "desc": "Learning Licence application number se PDF generate karein.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Application Number",
+        "param": "application_no",
+        "type": "text",
+        "req": true,
+        "placeholder": "1234567890"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0046",
+    "name": "RC Pro PDF",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 46,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/RCPro.php",
+    "desc": "Vehicle RC PDF — card template chuniye.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Vehicle Registration Number",
+        "param": "vehicle",
+        "type": "text",
+        "req": true,
+        "placeholder": "MH34AA7482"
+      },
+      {
+        "label": "RC Template",
+        "param": "type",
+        "type": "dropdown",
+        "req": true,
+        "opts": "chip,non_chip,chip_new,non_chip_new,haryana,kolkata"
+      },
+      {
+        "label": "Father / Husband Name Override",
+        "param": "fathername",
+        "type": "text",
+        "req": false,
+        "placeholder": "Optional"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0047",
+    "name": "Driving Licence PDF",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 47,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/dl_pdf.php",
+    "desc": "Driving / Learner Licence PDF.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "DL / LL Number",
+        "param": "dl_number",
+        "type": "text",
+        "req": true,
+        "placeholder": "XX0020200000000"
+      },
+      {
+        "label": "Date of Birth (DD-MM-YYYY)",
+        "param": "dob",
+        "type": "text",
+        "req": true,
+        "placeholder": "01-01-1990"
+      },
+      {
+        "label": "Relation",
+        "param": "relation",
+        "type": "dropdown",
+        "req": false,
+        "opts": "DL No,LL No"
+      },
+      {
+        "label": "Light Blue Background",
+        "param": "background",
+        "type": "dropdown",
+        "req": false,
+        "opts": "true,false"
+      },
+      {
+        "label": "Card Type",
+        "param": "card_type",
+        "type": "dropdown",
+        "req": false,
+        "opts": "1,2"
+      },
+      {
+        "label": "Render Scale",
+        "param": "scale",
+        "type": "dropdown",
+        "req": false,
+        "opts": "1,2,3,4"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0048",
+    "name": "DL Information",
+    "price": 6,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 48,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/Dl_Info.php",
+    "desc": "Driving Licence status/details lookup.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Driving Licence Number",
+        "param": "dlinfo",
+        "type": "text",
+        "req": true,
+        "placeholder": "XX0020200000000"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0049",
+    "name": "DL to Mobile Number Find",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 49,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/dl_to_number.php",
+    "desc": "DL holder mobile lookup; use only with the licence holder’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Driving Licence Number",
+        "param": "dlinfo",
+        "type": "text",
+        "req": true,
+        "placeholder": "XX0020200000000"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the licence holder authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0050",
+    "name": "Mobile to Vehicle Find",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 50,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/number_to_vehicle_find.php",
+    "desc": "Linked vehicle lookup; use only with the mobile owner’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Mobile Number (10 digits)",
+        "param": "mobile",
+        "type": "text",
+        "req": true,
+        "placeholder": "9876543210"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the mobile owner authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0051",
+    "name": "Vehicle to Mobile Find",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 51,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/vehicle_to_number_find.php",
+    "desc": "Linked mobile lookup; use only with the vehicle owner’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Vehicle Registration Number",
+        "param": "vehicle_no",
+        "type": "text",
+        "req": true,
+        "placeholder": "XX00AB1234"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the vehicle owner authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0052",
+    "name": "GST Verification",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png",
+    "cat": "form",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 52,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/gst_verification.php",
+    "desc": "Verify a GSTIN and registration status.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "GSTIN (15 characters)",
+        "param": "gst",
+        "type": "text",
+        "req": true,
+        "placeholder": "00ABCDE1234F1Z5"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0053",
+    "name": "Mobile to PAN Basic",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png",
+    "cat": "pan",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 53,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/mobile_to_pan_basic.php",
+    "desc": "Mobile-to-PAN lookup; use only with the customer’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Mobile Number (10 digits)",
+        "param": "mobile_number",
+        "type": "text",
+        "req": true,
+        "placeholder": "9876543210"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the customer authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0054",
+    "name": "Get PAN Number",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png",
+    "cat": "pan",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 54,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/get_pan_number.php",
+    "desc": "PAN lookup by mobile; use only with the customer’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Mobile Number (10 digits)",
+        "param": "mobile",
+        "type": "text",
+        "req": true,
+        "placeholder": "9876543210"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the customer authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0055",
+    "name": "PAN to Aadhaar Lookup",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png",
+    "cat": "pan",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 55,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/pan_to_aadhar.php",
+    "desc": "Identity mapping lookup; use only for the customer’s own record or with documented authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "PAN Number",
+        "param": "pan",
+        "type": "text",
+        "req": true,
+        "placeholder": "ABCDE1234F"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the customer authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0056",
+    "name": "Mobile Number to Details",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png",
+    "cat": "form",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 56,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/number_to_details.php",
+    "desc": "Mobile subscriber details lookup; use only with the subscriber’s explicit authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Mobile Number (10 digits)",
+        "param": "number",
+        "type": "text",
+        "req": true,
+        "placeholder": "9876543210"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the subscriber authorized this lookup"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0057",
+    "name": "MP Samagra Details",
+    "price": 2,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png",
+    "cat": "form",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 57,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/mp_samagra.php",
+    "desc": "MP Samagra member lookup for the member or authorized representative.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Samagra ID (8–9 digits)",
+        "param": "samagra_id",
+        "type": "text",
+        "req": true,
+        "placeholder": "123456789"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0058",
+    "name": "ABHA Card Without OTP",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png",
+    "cat": "pdf",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 58,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/abha_without_otp.php",
+    "desc": "ABHA creation/lookup endpoint. Disabled until provider authorization and compliant identity verification are confirmed.",
+    "on": false,
+    "visCust": false,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Aadhaar Number (12 digits)",
+        "param": "uid",
+        "type": "text",
+        "req": true,
+        "placeholder": "Enter Aadhaar only through secure verified flow"
+      },
+      {
+        "label": "Full Name as per Aadhaar",
+        "param": "name",
+        "type": "text",
+        "req": true,
+        "placeholder": "Applicant full name"
+      },
+      {
+        "label": "Date of Birth (DD-MM-YYYY)",
+        "param": "dob",
+        "type": "text",
+        "req": true,
+        "placeholder": "01-01-1995"
+      },
+      {
+        "label": "Consent Confirmation",
+        "param": "consent",
+        "type": "dropdown",
+        "req": true,
+        "opts": "I confirm the applicant authorized this request"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0059",
+    "name": "Farmer Card New",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png",
+    "cat": "farmer",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 59,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/FarmerCard_New.php",
+    "desc": "Generate new farmer card PDF.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Aadhaar Number (12 digits)",
+        "param": "aadhaar",
+        "type": "text",
+        "req": true,
+        "placeholder": "Enter Aadhaar number"
+      },
+      {
+        "label": "Template Number",
+        "param": "tpl",
+        "type": "dropdown",
+        "req": false,
+        "opts": "1,2,3"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0060",
+    "name": "Farmer Card Old",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png",
+    "cat": "farmer",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 60,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/FarmerCard_Old.php",
+    "desc": "Generate old-format farmer card PDF.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Aadhaar Number (12 digits)",
+        "param": "aadhaar",
+        "type": "text",
+        "req": true,
+        "placeholder": "Enter Aadhaar number"
+      },
+      {
+        "label": "Template Number",
+        "param": "tpl",
+        "type": "dropdown",
+        "req": false,
+        "opts": "2,1,3"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0061",
+    "name": "Farmer Card New V2",
+    "price": 5,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png",
+    "cat": "farmer",
+    "placement": "main",
+    "serverLabel": "Quizella API",
+    "badge": "API LIVE",
+    "sortOrder": 61,
+    "deliveryTime": "Instant",
+    "isApi": true,
+    "provider": "quizella",
+    "apiEndpoint": "/api/v1/FarmerCard_NewV2.php",
+    "desc": "Generate farmer card PDF (V2 format).",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Aadhaar Number (12 digits)",
+        "param": "aadhar",
+        "type": "text",
+        "req": true,
+        "placeholder": "Enter Aadhaar number"
+      }
+    ],
+    "instructions": [
+      "Sahi details darj karein.",
+      "API failure par auto-refund hoga."
+    ]
+  },
+  {
+    "id": "SRV0062",
+    "name": "Voter PDF Instant",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png",
+    "cat": "voter",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 62,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Voter PDF processing by staff.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Voter ID / EPIC Number",
+        "type": "text",
+        "placeholder": "Enter Voter ID / EPIC Number",
+        "req": true
+      },
+      {
+        "label": "Applicant Mobile Number",
+        "type": "text",
+        "placeholder": "Enter Applicant Mobile Number",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0063",
+    "name": "Vehicle RC PDF",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 63,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Vehicle RC PDF processing by staff.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Vehicle Registration Number",
+        "type": "text",
+        "placeholder": "Enter Vehicle Registration Number",
+        "req": true
+      },
+      {
+        "label": "Applicant Mobile Number",
+        "type": "text",
+        "placeholder": "Enter Applicant Mobile Number",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0064",
+    "name": "Driving Licence (DL) PDF HD",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png",
+    "cat": "vehicle",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 64,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "High-quality DL PDF processing by staff.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Driving Licence Number",
+        "type": "text",
+        "placeholder": "Enter Driving Licence Number",
+        "req": true
+      },
+      {
+        "label": "Date of Birth",
+        "type": "text",
+        "placeholder": "Enter Date of Birth",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0065",
+    "name": "PAN Find (Aadhaar / Mobile)",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png",
+    "cat": "pan",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 65,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "PAN assistance with customer authorization.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Customer Name",
+        "type": "text",
+        "placeholder": "Enter Customer Name",
+        "req": true
+      },
+      {
+        "label": "Aadhaar / Mobile (only with consent)",
+        "type": "text",
+        "placeholder": "Enter Aadhaar / Mobile (only with consent)",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0066",
+    "name": "Kisan DBT / Agristack Card",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png",
+    "cat": "farmer",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 66,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Kisan DBT / Agristack card staff service.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Farmer Name",
+        "type": "text",
+        "placeholder": "Enter Farmer Name",
+        "req": true
+      },
+      {
+        "label": "Registered Mobile Number",
+        "type": "text",
+        "placeholder": "Enter Registered Mobile Number",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0067",
+    "name": "Learning Licence Request",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png",
+    "cat": "exam",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 67,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Learning licence application assistance.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Applicant Name",
+        "type": "text",
+        "placeholder": "Enter Applicant Name",
+        "req": true
+      },
+      {
+        "label": "Application Number",
+        "type": "text",
+        "placeholder": "Enter Application Number",
+        "req": true
+      },
+      {
+        "label": "Date of Birth",
+        "type": "text",
+        "placeholder": "Enter Date of Birth",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0068",
+    "name": "Birth Certificate (Original QR)",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png",
+    "cat": "pdf",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 68,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Birth certificate request handled by staff after document verification.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Applicant Name",
+        "type": "text",
+        "placeholder": "Enter Applicant Name",
+        "req": true
+      },
+      {
+        "label": "Date of Birth",
+        "type": "text",
+        "placeholder": "Enter Date of Birth",
+        "req": true
+      },
+      {
+        "label": "Registration Number",
+        "type": "text",
+        "placeholder": "Enter Registration Number",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  },
+  {
+    "id": "SRV0069",
+    "name": "LL EXAM",
+    "price": 0,
+    "discount": 0,
+    "commission": 0,
+    "icon": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png",
+    "cat": "exam",
+    "placement": "main",
+    "serverLabel": "Tap for rate",
+    "badge": "MANUAL",
+    "sortOrder": 69,
+    "deliveryTime": "Staff",
+    "isApi": false,
+    "provider": "manual",
+    "desc": "Learning licence exam assistance.",
+    "on": true,
+    "visCust": true,
+    "visStaff": true,
+    "archived": false,
+    "fields": [
+      {
+        "label": "Application Number",
+        "type": "text",
+        "placeholder": "Enter Application Number",
+        "req": true
+      },
+      {
+        "label": "Date of Birth",
+        "type": "text",
+        "placeholder": "Enter Date of Birth",
+        "req": true
+      }
+    ],
+    "instructions": [
+      "Sahi details aur supporting documents dein.",
+      "Staff verification ke baad service process hogi."
+    ]
+  }
+];
+const ALL_SEED_SERVICES = [...SEED_SERVICES, ...ADDITIONAL_SERVICES];
+// Inventory: 29 original API + 17 additional API = 46 API entries; 2 original manual + 8 added manual = 10 manual entries (VIP is displayed separately).
+
 const HUB_TILES = [
   { id: 'exam', label: 'LL Exam VIP', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
   { id: 'pan', label: 'PAN Card', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png' },
@@ -455,7 +1512,7 @@ async function hash(p) {
 function ensureSeedServices() {
   if (!Array.isArray(D.services)) D.services = [];
   const norm = str => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  SEED_SERVICES.forEach(seed => {
+  ALL_SEED_SERVICES.forEach(seed => {
     const idx = D.services.findIndex(s => s && (s.id === seed.id || norm(s.name) === norm(seed.name)));
     if (idx > -1) D.services[idx] = { ...D.services[idx], ...seed };
     else D.services.push(JSON.parse(JSON.stringify(seed)));
@@ -508,7 +1565,56 @@ async function syncRemote(push = false) {
   } catch (e) { return false; }
 }
 
+
+function installBrightBluePortalTheme() {
+  if (document.getElementById('fp-bright-blue-theme')) return;
+  const style = document.createElement('style');
+  style.id = 'fp-bright-blue-theme';
+  style.textContent = `
+    :root { color-scheme: light; --fp-blue:#0968df; --fp-navy:#082b67; --fp-bg:#f2f7ff; --fp-line:#c8d9f2; }
+    html, body { background:#f2f7ff !important; color:#10244a !important; }
+    body { font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif; }
+    .pp-topbar { background:linear-gradient(105deg,#062b69,#0755bd 72%,#0877ec) !important; color:#fff !important; box-shadow:0 5px 18px #0b3d8524 !important; }
+    .pp-brand-txt b,.pp-brand-txt small,.pp-top-actions,.pp-top-btn,.pp-user-pill { color:#fff !important; }
+    .main-layout { background:#f2f7ff !important; gap:12px !important; }
+    .left-bar { background:#fff !important; border:1px solid #d9e5f7 !important; box-shadow:0 4px 18px #123e7710 !important; border-radius:16px !important; }
+    .content-area { background:transparent !important; }
+    .stat-card-v2 { background:linear-gradient(145deg,#fff,#eaf3ff) !important; border:1px solid #cbdcf4 !important; border-radius:16px !important; box-shadow:0 5px 16px #0c438615 !important; color:#11254b !important; min-height:76px !important; }
+    .stat-card-v2.green { background:linear-gradient(145deg,#fff,#e9fbf2) !important; }
+    .stat-card-v2.orange { background:linear-gradient(145deg,#fff,#fff4e7) !important; }
+    .stat-card-v2.emerald { background:linear-gradient(145deg,#fff,#e6fbf4) !important; }
+    .sec-panel { background:#fff !important; border:1px solid #cbdcf2 !important; border-radius:17px !important; box-shadow:0 5px 20px #16477c12 !important; overflow:hidden; }
+    .sec-hdr.api { background:linear-gradient(90deg,#075bd2,#1687f5) !important; color:#fff !important; }
+    .sec-hdr.manual { background:linear-gradient(90deg,#5b31d6,#8b39ed) !important; color:#fff !important; }
+    .sec-hdr.orders { background:linear-gradient(90deg,#078a51,#16ad67) !important; color:#fff !important; }
+    .api-body-wrap { background:#f4f8ff !important; padding:10px !important; }
+    .api-grid-v2,.manual-grid-v2 { gap:10px !important; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)) !important; }
+    .api-card-v2,.manual-card-v2 { min-height:116px !important; padding:12px !important; background:linear-gradient(150deg,#fff,#edf4ff) !important; border:1.5px solid #bfd3f0 !important; border-radius:15px !important; box-shadow:0 5px 12px #0b3e7718, inset 0 1px 0 #fff !important; transition:transform .18s ease,box-shadow .18s ease !important; }
+    .api-card-v2:hover,.manual-card-v2:hover { transform:translateY(-3px) !important; box-shadow:0 9px 20px #0b3e7724 !important; border-color:#5b9de9 !important; }
+    .svc-row-v2 { gap:10px !important; align-items:center !important; }
+    .svc-ico-v2 { width:54px !important; height:54px !important; min-width:54px !important; border-radius:15px !important; background:linear-gradient(145deg,#fff,#dcecff) !important; border:1px solid #c4d9f5 !important; box-shadow:0 4px 9px #154d8b22,inset 0 1px 0 #fff !important; display:grid !important; place-items:center !important; }
+    .svc-ico-v2 img { width:43px !important; height:43px !important; object-fit:contain !important; filter:drop-shadow(0 3px 2px #173e6b35) !important; }
+    .svc-row-v2 b { color:#10264d !important; font-size:12.5px !important; line-height:1.25 !important; }
+    .svc-row-v2 small { color:#62748f !important; }
+    .svc-foot-v2 { margin-top:10px !important; }
+    .btn-apply-green,.btn-apply-col { box-shadow:0 3px 7px #087c4a24 !important; border-radius:999px !important; }
+    .hub-tile-v2 { min-height:72px !important; border:1.5px solid #c8d9ef !important; border-radius:15px !important; background:linear-gradient(145deg,#0c2f69,#064da7) !important; color:#fff !important; box-shadow:0 5px 12px #0a3b771c !important; }
+    .hub-tile-v2 img { width:38px !important; height:38px !important; object-fit:contain !important; filter:drop-shadow(0 3px 3px #0006) !important; }
+    .hub-tile-v2.on { background:linear-gradient(145deg,#fff3d4,#ffe8a4) !important; color:#17305a !important; border-color:#f4c94f !important; }
+    .vip-banner-v2 { border:1.5px solid #e6c64b !important; box-shadow:0 5px 15px #17457b18 !important; }
+    .search-bar-v2 { background:#fff !important; border:1px solid #c8d9ef !important; color:#536782 !important; box-shadow:0 3px 10px #15477b0d !important; }
+    .api-promo-side { border-radius:16px !important; box-shadow:0 6px 16px #0646a533 !important; }
+    .tw table { background:#fff !important; }
+    .tw th { background:#123d7a !important; color:#fff !important; }
+    .tw td { color:#172b4d !important; border-color:#d9e5f5 !important; }
+    .card,.modal-box { background:#fff !important; border-color:#d4e1f2 !important; color:#172b4d !important; }
+    @media (max-width:900px) { .api-grid-v2,.manual-grid-v2 { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)) !important; } .svc-ico-v2 { width:48px !important;height:48px !important;min-width:48px !important; } }
+  `;
+  document.head.appendChild(style);
+}
+
 async function init() {
+  installBrightBluePortalTheme();
   try {
     const bk = JSON.parse(localStorage.getItem('pp_local_backup') || 'null');
     if (bk && bk.data && Array.isArray(bk.data.users) && bk.data.users.length) {
