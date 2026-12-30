@@ -860,11 +860,13 @@ async function fetchWithTimeout(url, opts = {}, ms = 12000) {
 async function syncRemote(push = false) {
   try {
     if (push) {
+      // Lightweight state push: avoid re-uploading huge base64 images inside orders
+      const safeData = { ...D, services: (D.services || []).map(s => ({ ...s, on: s.on !== false, archived: false })) };
       const res = await fetchWithTimeout('/api/state', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseRev: D.rev || 0, data: D })
-      }, 20000);
+        body: JSON.stringify({ baseRev: D.rev || 0, data: safeData })
+      }, 25000);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return false;
       if (j.rev) D.rev = j.rev;
@@ -1735,19 +1737,24 @@ async function submitOrder(id) {
     const created = await res.json().catch(() => ({}));
     if (!res.ok || !created.ok || !created.order) {
       if (String(created.error || '').toLowerCase().includes('service unavailable')) {
+        // Force refresh, re-seed, force service ON, push to server, then retry submit
+        await syncRemote(false);
         ensureSeedServices();
+        const targetSvc = (D.services || []).find(x => x && x.id === s.id);
+        if (targetSvc) { targetSvc.on = true; targetSvc.archived = false; }
         await syncRemote(true);
+        const retryKey = requestKey + '-r1';
         const retryRes = await fetchWithTimeout('/api/orders/submit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ uid: me.id, sid: s.id, requestKey, formData, apiPayload })
-        }, 15000);
+          body: JSON.stringify({ uid: me.id, sid: s.id, requestKey: retryKey, formData, apiPayload })
+        }, 20000);
         const retryCreated = await retryRes.json().catch(() => ({}));
         if (retryRes.ok && retryCreated.ok && retryCreated.order) {
           created.ok = true;
           created.order = retryCreated.order;
           created.wallet = retryCreated.wallet;
         } else {
-          return toast(retryCreated.error || 'Service unavailable — ek baar Admin Panel me Service ON karein.');
+          return toast((retryCreated.error || 'Service unavailable') + ' (Server pe ' + s.id + ' sync nahi hua — Admin Panel > Manual Services me ek baar OFF/ON karein ya server.js update karein)');
         }
       } else {
         return toast(created.error || 'Order submit fail hua.');
