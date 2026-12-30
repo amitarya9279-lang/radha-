@@ -261,6 +261,56 @@ function installMasterTheme() {
     button:active:not(:disabled) { transform:scale(0.97) !important; }
     button:disabled { opacity:.72; cursor:wait !important; }
     .pp-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:ppSpin .65s linear infinite; vertical-align:middle; margin-right:6px; }
+
+    /* Bright-Blue Customer Portal Theme */
+    .pp-topbar { background:linear-gradient(105deg,#062b69,#0755bd 72%,#0877ec) !important; color:#fff !important; box-shadow:0 5px 18px #0b3d8524 !important; }
+    .main-layout { background:#f2f7ff !important; gap:12px !important; }
+    .left-bar { background:#fff !important; border:1px solid #d9e5f7 !important; box-shadow:0 4px 18px #123e7710 !important; border-radius:16px !important; }
+    .stat-card-v2 { background:linear-gradient(145deg,#fff,#eaf3ff) !important; border:1px solid #cbdcf4 !important; border-radius:16px !important; box-shadow:0 5px 16px #0c438615 !important; color:#11254b !important; min-height:76px !important; }
+    .stat-card-v2.green { background:linear-gradient(145deg,#fff,#e9fbf2) !important; }
+    .stat-card-v2.orange { background:linear-gradient(145deg,#fff,#fff4e7) !important; }
+    .stat-card-v2.emerald { background:linear-gradient(145deg,#fff,#e6fbf4) !important; }
+    .sec-panel { background:#fff !important; border:1px solid #cbdcf2 !important; border-radius:17px !important; box-shadow:0 5px 20px #16477c12 !important; overflow:hidden; margin-bottom:14px; }
+    .sec-hdr.api { background:linear-gradient(90deg,#075bd2,#1687f5) !important; color:#fff !important; }
+    .sec-hdr.manual { background:linear-gradient(90deg,#5b31d6,#8b39ed) !important; color:#fff !important; }
+    .sec-hdr.orders { background:linear-gradient(90deg,#078a51,#16ad67) !important; color:#fff !important; }
+
+    /* VIP Banner, Search Bar, Hub Tiles & Promo Side */
+    .vip-banner-v2 { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; margin:12px 0; border-radius:16px; background:linear-gradient(115deg,#09224d,#123e8a 60%,#1d4ed8); color:#fff; cursor:pointer; border:1.5px solid #e6c64b !important; box-shadow:0 6px 18px #17457b26 !important; transition:transform .16s ease; }
+    .vip-banner-v2:hover { transform:translateY(-2px); }
+    .vip-left { display:flex; align-items:center; gap:12px; }
+    .vip-crown { width:48px; height:48px; min-width:48px; border-radius:14px; display:grid; place-items:center; font-size:25px; background:rgba(255,255,255,.15); }
+    .vip-pill { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 9px; border-radius:999px; background:#facc15; color:#10244a; margin-bottom:4px; }
+    .vip-banner-v2 h3 { margin:0; font-size:15.5px; color:#fff; }
+    .vip-banner-v2 small { color:#dbeafe; font-size:12px; }
+    .vip-btn { border:0; border-radius:999px; padding:9px 15px; font-weight:800; background:#facc15; color:#10244a; cursor:pointer; white-space:nowrap; }
+    .search-bar-v2 { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; margin:10px 0; border-radius:14px; background:#fff !important; border:1px solid #c8d9ef !important; color:#536782 !important; box-shadow:0 3px 10px #15477b0d !important; cursor:pointer; }
+    .hub-row-v2 { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
+    .hub-tile-v2 { min-height:72px !important; border:1.5px solid #c8d9ef !important; border-radius:15px !important; background:linear-gradient(145deg,#0c2f69,#064da7) !important; color:#fff !important; box-shadow:0 5px 12px #0a3b771c !important; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:8px 13px; cursor:pointer; font-size:11.5px; font-weight:700; }
+    .hub-tile-v2 img { width:38px !important; height:38px !important; object-fit:contain !important; filter:drop-shadow(0 3px 3px #0006) !important; }
+    .hub-tile-v2.on { background:linear-gradient(145deg,#fff3d4,#ffe8a4) !important; color:#17305a !important; border-color:#f4c94f !important; }
+    .hub-hide-btn { margin-left:auto; border:1px solid #bfd3f0; background:#fff; color:#10244a; border-radius:12px; padding:8px 12px; font-weight:700; cursor:pointer; }
+    .api-body-wrap { background:#f4f8ff !important; padding:10px !important; display:grid; grid-template-columns:1fr 170px; gap:12px; align-items:start; }
+    .api-grid-v2, .manual-grid-v2 { display:grid; gap:10px !important; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)) !important; }
+    .manual-grid-v2 { padding:10px !important; background:#f4f8ff !important; }
+    .api-card-v2, .manual-card-v2 { min-height:116px !important; padding:12px !important; background:linear-gradient(150deg,#fff,#edf4ff) !important; border:1.5px solid #bfd3f0 !important; border-radius:15px !important; box-shadow:0 5px 12px #0b3e7718, inset 0 1px 0 #fff !important; transition:transform .18s ease, box-shadow .18s ease !important; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; }
+    .api-card-v2:hover, .manual-card-v2:hover { transform:translateY(-3px) !important; box-shadow:0 9px 20px #0b3e7724 !important; border-color:#5b9de9 !important; }
+    .svc-row-v2 { display:flex; gap:10px !important; align-items:center !important; }
+    .svc-ico-v2 { width:54px !important; height:54px !important; min-width:54px !important; border-radius:15px !important; background:linear-gradient(145deg,#fff,#dcecff) !important; border:1px solid #c4d9f5 !important; box-shadow:0 4px 9px #154d8b22, inset 0 1px 0 #fff !important; display:grid !important; place-items:center !important; }
+    .svc-ico-v2 img { width:43px !important; height:43px !important; object-fit:contain !important; filter:drop-shadow(0 3px 2px #173e6b35) !important; }
+    .svc-row-v2 b { color:#10264d !important; font-size:12.5px !important; line-height:1.25 !important; display:block; }
+    .svc-row-v2 small { color:#62748f !important; }
+    .svc-foot-v2 { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:10px !important; }
+    .badge-api-live { font-size:10px; font-weight:800; padding:3px 7px; border-radius:999px; background:#dbeafe; color:#1d4ed8; }
+    .tap-rate-lbl { font-size:10.5px; font-weight:700; color:#475569; }
+    .btn-apply-green, .btn-apply-col { border:0; color:#fff; font-weight:800; font-size:11.5px; padding:5px 10px; cursor:pointer; box-shadow:0 3px 7px #087c4a24 !important; border-radius:999px !important; }
+    .btn-apply-green { background:#16a34a; }
+    .btn-apply-col { background:var(--card-c, #2563eb); }
+    .api-promo-side { background:linear-gradient(160deg,#075bd2,#062b69); color:#fff; padding:16px 12px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; border-radius:16px !important; box-shadow:0 6px 16px #0646a533 !important; }
+    .api-promo-check { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#22c55e; font-weight:900; }
+    .api-promo-pill { font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.16); }
+
+    /* Master Admin Panel */
     .adm-alert-box { background:linear-gradient(90deg,#fff1f2,#ffe4e6); border:1.5px solid #fda4af; border-radius:14px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; color:#9f1239; font-size:13px; }
     .adm-data-grid { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
     .adm-kv { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:2px 7px; font-size:11px; color:#0f172a; }
@@ -274,6 +324,11 @@ function installMasterTheme() {
     .master-kpi.green { background:linear-gradient(145deg,#fff,#ecfdf5); border-color:#a7f3d0; }
     .master-kpi.purple { background:linear-gradient(145deg,#fff,#f5f3ff); border-color:#ddd6fe; }
     .master-kpi.amber { background:linear-gradient(145deg,#fff,#fffbeb); border-color:#fde68a; }
+    @media (max-width:900px) {
+      .api-body-wrap { grid-template-columns:1fr; }
+      .api-grid-v2, .manual-grid-v2 { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)) !important; }
+      .svc-ico-v2 { width:48px !important; height:48px !important; min-width:48px !important; }
+    }
   `;
   document.head.appendChild(style);
 }
@@ -296,6 +351,37 @@ function startSafeBackgroundPoll() {
       }
     } catch (e) {}
   }, 6000);
+}
+
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (me) openSearchModal(); }
+  if (e.key === 'Escape') { const sm = $('#searchModal'); if (sm) sm.innerHTML = ''; }
+});
+
+function openSearchModal() {
+  const list = D.services.filter(s => s.on !== false && !s.archived);
+  const sm = $('#searchModal');
+  if (!sm) return;
+  sm.innerHTML = `
+  <div class="overlay" onclick="if(event.target===this)$('#searchModal').innerHTML=''">
+    <div class="modal-box">
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="sm_q" placeholder="Yahan service ka naam dhoondhein..." oninput="filterSearchModal(this.value)">
+        <button class="btn s dark" onclick="$('#searchModal').innerHTML=''">✕</button>
+      </div>
+      <div id="sm_list" style="max-height:55vh;overflow-y:auto">
+        ${list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+  setTimeout(() => { const el = $('#sm_q'); if (el) el.focus(); }, 30);
+}
+
+function filterSearchModal(q) {
+  const k = (q || '').toLowerCase().trim();
+  const list = D.services.filter(s => s.on !== false && !s.archived && s.name.toLowerCase().includes(k));
+  const box = $('#sm_list');
+  if (box) box.innerHTML = list.map(s => `<div class="search-row" onclick="$('#searchModal').innerHTML='';openServiceDetail('${s.id}')"><b>${esc(s.name)}</b><span style="color:${s.isApi?'#2563eb':'#16a34a'};font-weight:800">${rupee(finalPrice(s))}</span></div>`).join('') || '<p style="padding:12px;color:var(--mut);text-align:center">Koi service nahi mili</p>';
 }
 
 async function init() {
@@ -500,6 +586,7 @@ function shell(body) {
       <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• MASTER ADMIN' : (isStaffLike ? '• ' + me.role.toUpperCase() : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
     <div class="pp-top-actions">
+      <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
       <button class="pp-top-btn" onclick="toggleTheme()">🌓 Theme</button>
       <div class="pp-user-pill">👤 ${esc(me.name)} (${esc(me.id)})</div>
     </div>
@@ -851,23 +938,110 @@ function adminBackupTab() {
   </table></div></div>`;
 }
 
+// --- RESTORED CUSTOMER DASHBOARD WITH TOP VIP BANNER, HUB TILES, PROMO SIDE & BRIGHT-BLUE 3D CARDS ---
 function dashView() {
   const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
+  const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
+  const doneCnt = myOrds.filter(o => o.status === 'Completed').length;
   const allVis = D.services.filter(s => !s.archived && s.on !== false);
-  const apiList = allVis.filter(s => s.isApi && (activeHub === 'all' || s.cat === activeHub));
-  const manualList = allVis.filter(s => !s.isApi && (activeHub === 'all' || s.cat === activeHub));
+  const vipSvc = allVis.find(s => s.id === 'SRV0009');
+  const filtered = allVis.filter(s => activeHub === 'all' || s.cat === activeHub);
+  const apiList = filtered.filter(s => s.isApi);
+  const manualList = filtered.filter(s => !s.isApi && s.id !== (vipSvc && vipSvc.id));
+
   return `
   <div class="stat-grid-4">
     <div class="stat-card-v2 blue"><div class="stat-ico-circle">💳</div><div><small>Wallet Balance</small><b>${rupee(me.wallet)}</b></div></div>
     <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${myOrds.length}</b></div></div>
-    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${myOrds.filter(o=>o.status==='Pending').length}</b></div></div>
-    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${myOrds.filter(o=>o.status==='Completed').length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${pendingCnt}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${doneCnt}</b></div></div>
   </div>
-  <section class="sec-panel"><div class="sec-hdr api"><span>⚡ Instant API Services (${apiList.length})</span></div>
-    <div class="api-grid-v2" style="padding:10px">${apiList.map(s => `<div class="api-card-v2" onclick="openServiceDetail('${s.id}')"><div class="svc-row-v2"><div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div><div><b>${esc(s.name)}</b><small>${rupee(finalPrice(s))}</small></div></div></div>`).join('')}</div>
-  </section>
-  <section class="sec-panel"><div class="sec-hdr manual"><span>🛠️ Manual Services (${manualList.length})</span></div>
-    <div class="manual-grid-v2" style="padding:10px">${manualList.map(s => `<div class="manual-card-v2" onclick="openServiceDetail('${s.id}')"><div class="svc-row-v2"><div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div><div><b>${esc(s.name)}</b><small>${rupee(finalPrice(s))}</small></div></div></div>`).join('')}</div>
+
+  ${vipSvc ? `
+    <div class="vip-banner-v2" onclick="openServiceDetail('${vipSvc.id}')">
+      <div class="vip-left">
+        <div class="vip-crown">👑</div>
+        <div>
+          <span class="vip-pill">👑 TOP PREMIUM SERVICE</span>
+          <h3>${esc(vipSvc.name)} — ${rupee(finalPrice(vipSvc))}</h3>
+          <small>${esc(vipSvc.desc || 'Sabse premium service — Admin ke Reject karne par hi wallet refund.')}</small>
+        </div>
+      </div>
+      <button class="vip-btn" type="button">Open VIP Desk →</button>
+    </div>
+  ` : ''}
+
+  <div class="search-bar-v2" onclick="openSearchModal()">
+    <span>🔍 Yahan service ka naam dhoondhein...</span>
+    <kbd>Ctrl + K</kbd>
+  </div>
+
+  <div class="hub-row-v2">
+    ${HUB_TILES.map(t => `<button class="hub-tile-v2 ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><img src="${t.icon}" alt="${esc(t.label)}"><span>${esc(t.label)}</span></button>`).join('')}
+    <button class="hub-hide-btn" onclick="hubOpen=!hubOpen;render()">${hubOpen ? 'Hide Sub Box ▲' : 'Show Sub Box ▼'}</button>
+  </div>
+
+  ${hubOpen ? `
+    <section class="sec-panel">
+      <div class="sec-hdr api">
+        <span>⚡ Instant API Services (${apiList.length})</span>
+        <small>✅ Fast • Secure • Reliable</small>
+      </div>
+      <div class="api-body-wrap">
+        <div class="api-grid-v2">
+          ${apiList.map(s => `
+            <div class="api-card-v2" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Instant API')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="badge-api-live">API LIVE</span>
+                <button class="btn-apply-green" type="button">Apply →</button>
+              </div>
+            </div>
+          `).join('') || '<p style="color:var(--mut)">Is category me koi API service nahi hai.</p>'}
+        </div>
+        <div class="api-promo-side">
+          <div class="api-promo-check">✓</div>
+          <b>Instant<br>API Services</b>
+          <span class="api-promo-pill">100% Reliable</span>
+          <div style="color:#facc15;font-size:13px;letter-spacing:2px">★★★★★</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec-panel">
+      <div class="sec-hdr manual">
+        <span>🛠️ Manual & Staff Services (${manualList.length})</span>
+        <small>👍 Easy Process • Quick Service</small>
+      </div>
+      <div class="manual-grid-v2">
+        ${manualList.map((s, i) => {
+          const col = CARD_COLORS[i % CARD_COLORS.length];
+          return `
+            <div class="manual-card-v2" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2" style="background:${col}18"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Tap for rate')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="tap-rate-lbl">Tap for rate</span>
+                <button class="btn-apply-col" type="button">Apply →</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p style="color:var(--mut)">Is category me koi Manual service nahi hai.</p>'}
+      </div>
+    </section>
+  ` : ''}
+
+  <section class="sec-panel">
+    <div class="sec-hdr orders">
+      <span>🕒 Recent Orders</span>
+      <button class="vip-btn" style="padding:5px 12px;font-size:11.5px" onclick="view='orders';render()">View All Orders →</button>
+    </div>
+    <div style="padding:0">${ordersTable(myOrds.slice(0, 5))}</div>
   </section>`;
 }
 
