@@ -336,12 +336,38 @@ http.createServer((req, res) => {
       incomingOrders.forEach(o => { if (o && o.id) orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o }); });
       incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
 
+      // Merge wallet changes as ledger deltas. A stale browser snapshot must never
+      // overwrite a wallet debit/refund already committed by an order endpoint.
       const existingUsers = Array.isArray(state.users) ? state.users : [];
       const incomingUsers = Array.isArray(incoming.users) ? incoming.users : [];
+      const oldTxnIds = new Set((Array.isArray(state.walletTxns) ? state.walletTxns : []).map(t => String(t && t.id || '')));
+      const incomingTxns = Array.isArray(incoming.walletTxns) ? incoming.walletTxns : [];
+      const newTxns = incomingTxns.filter(t => t && t.id && !oldTxnIds.has(String(t.id)));
+      const walletDelta = new Map();
+      newTxns.forEach(t => {
+        const uid = String(t.uid || '');
+        const amt = Math.abs(Number(t.amt || 0));
+        if (!uid || !Number.isFinite(amt)) return;
+        const sign = /credit|refund/i.test(String(t.type || '')) ? 1 : -1;
+        walletDelta.set(uid, (walletDelta.get(uid) || 0) + sign * amt);
+      });
       const userMap = new Map();
       existingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, u); });
-      incomingUsers.forEach(u => { if (u && u.id) userMap.set(u.id, { ...(userMap.get(u.id) || {}), ...u }); });
+      incomingUsers.forEach(u => {
+        if (!u || !u.id) return;
+        const old = userMap.get(u.id);
+        if (!old) { userMap.set(u.id, u); return; }
+        const merged = { ...old, ...u };
+        // Preserve authoritative server balance; apply only ledger entries not
+        // previously persisted by the server. This prevents stale sync refunds.
+        merged.wallet = Math.max(0, Number(old.wallet || 0) + Number(walletDelta.get(u.id) || 0));
+        userMap.set(u.id, merged);
+      });
       incoming.users = Array.from(userMap.values());
+      const txnMap = new Map();
+      (Array.isArray(state.walletTxns) ? state.walletTxns : []).forEach(t => { if (t && t.id) txnMap.set(String(t.id), t); });
+      incomingTxns.forEach(t => { if (t && t.id) txnMap.set(String(t.id), t); });
+      incoming.walletTxns = Array.from(txnMap.values()).sort((a, b) => String(b.id).localeCompare(String(a.id))).slice(0, 5000);
 
       state = incoming;
       rev++;
