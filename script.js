@@ -47,7 +47,7 @@ const SEED_SERVICES = [
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_info.php',
     desc: 'Instant name, DOB aur PAN status verify', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true }],
-    instructions: ['5 letters + 4 digits + 1 letter sahi darj karein.', 'API fail hone par Admin review karega.']
+    instructions: ['5 letters + 4 digits + 1 letter sahi darj karein.', 'API fail hone par paisa wallet me auto-refund hoga.']
   },
   {
     id: 'SRV0011', name: 'PAN Apply Correction', price: 150, discount: 0, commission: 0,
@@ -63,7 +63,7 @@ const SEED_SERVICES = [
       { label: 'Application Mode', type: 'dropdown', opts: 'EKYC,Physical', req: true },
       { label: 'Application Type', type: 'dropdown', opts: 'PAN - Indian Citizen (Form 49A),PAN Correction / Reprint', req: true }
     ],
-    instructions: ['Poora naam, mobile aur email sahi dalein.', 'Reject hone par paisa wallet me refund hoga.']
+    instructions: ['Poora naam, mobile aur email sahi dalein.', 'Reject hone par paisa wallet me auto-refund hoga.']
   },
   {
     id: 'SRV0012', name: 'PAN Find', price: 30, discount: 0, commission: 0,
@@ -72,7 +72,7 @@ const SEED_SERVICES = [
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pan_find.php',
     desc: 'Reference / ID daalein, linked PAN turant milega', on: true, visCust: true, visStaff: true, archived: false,
     fields: [{ label: 'ID / Reference Number', param: 'id', type: 'text', placeholder: 'Reference ya ID number dalein', req: true }],
-    instructions: ['Charge sirf PAN milne par kattega.', 'Fail hone par Admin review karega.']
+    instructions: ['Charge sirf PAN milne par kattega.', 'Fail hone par paisa wallet me auto-refund hoga.']
   },
   {
     id: 'SRV0013', name: 'PAN Details', price: 20, discount: 0, commission: 0,
@@ -84,7 +84,7 @@ const SEED_SERVICES = [
       { label: 'PAN Number', param: 'pan', type: 'text', placeholder: 'ABCDE1234F', req: true },
       { label: 'Customer Consent', type: 'dropdown', opts: 'Haan - Customer samne hai aur sahmati di hai', req: true }
     ],
-    instructions: ['Customer ki sahmati zaroori hai.']
+    instructions: ['Record na mile to auto-refund.', 'Customer ki sahmati zaroori hai.']
   },
   {
     id: 'SRV0014', name: 'PAN Card Print', price: 10, discount: 0, commission: 0,
@@ -100,14 +100,638 @@ const SEED_SERVICES = [
     icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
     cat: 'farmer', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 15, deliveryTime: 'Instant',
     isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/farmer_card_pdf.php',
-    desc: 'Farmer Card PDF download.', on: true, visCust: true, visStaff: true, archived: false,
+    desc: 'Farmer Card PDF download. Fail hone par paisa wallet me auto-refund.', on: true, visCust: true, visStaff: true, archived: false,
     fields: [
       { label: 'Applicant / ID Number', param: 'id', type: 'text', placeholder: 'Enter ID / Reference Number', req: true },
       { label: 'Select State', param: 'state', type: 'dropdown', opts: '-- Select State --,Bihar,Jharkhand,Uttar Pradesh,Delhi,West Bengal,Madhya Pradesh,Rajasthan,Maharashtra,Other', req: true }
     ],
-    instructions: ['Sahi ID / Reference number aur State chunein.']
+    instructions: ['Sahi ID / Reference number aur State chunein.', 'Fail hone par paisa wallet me auto-refund hoga.']
+  },
+  {
+    id: 'SRV0021', name: 'e-Shram Number Update', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get eShram No.', badge: 'API LIVE', sortOrder: 21, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/EshramNumberUpdate.php',
+    desc: 'Step 1: send=1 se OTP bhejein. Step 2: go=1 aur OTP daal kar mobile update karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Step', param: 'send', type: 'dropdown', opts: '1,0', req: false },
+      { label: 'Verify Step (go=1 for OTP verify)', param: 'go', type: 'dropdown', opts: ',1', req: false },
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true },
+      { label: 'New Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true },
+      { label: 'OTP (only when go=1)', param: 'otp', type: 'text', placeholder: 'OTP received on mobile', req: false }
+    ],
+    instructions: ['Step 1 me sirf send=1 chunein (OTP bhejne ke liye).', 'Step 2 me go=1 aur OTP daal kar submit karein.']
+  },
+  {
+    id: 'SRV0022', name: 'ID to UAN Find', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Find UAN No.', badge: 'API LIVE', sortOrder: 22, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToUanFind.php',
+    desc: 'Aadhaar number aur DOB se 12-digit UAN / e-Shram number turant nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD / DD-MM-YYYY)', param: 'dob', type: 'text', placeholder: '1996-01-01', req: true }
+    ],
+    instructions: ['Sahi 12-digit Aadhaar aur DOB darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0023', name: 'UAN to e-Shram', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Convert UAN', badge: 'API LIVE', sortOrder: 23, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramPdf.php',
+    desc: '12-digit UAN number aur DOB se photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0024', name: 'ID to e-Shram PDF', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Download PDF', badge: 'API LIVE', sortOrder: 24, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramPdf.php',
+    desc: 'Aadhaar number aur DOB se seedha photo wala e-Shram Card PDF download karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0025', name: 'Aadhaar to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 25, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AadhaarToEshramDetails.php',
+    desc: 'Aadhaar aur DOB se e-Shram poori profile (naam, mobile, address, photo) nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true },
+      { label: 'Date of Birth (DD-MM-YYYY / YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '01-01-1995', req: true }
+    ],
+    instructions: ['Sahi Aadhaar number aur DOB dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0026', name: 'UAN to e-Shram Details', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Get Details', badge: 'API LIVE', sortOrder: 26, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/UanToEshramDetails.php',
+    desc: '12-digit UAN number aur DOB se poori e-Shram profile aur photo nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UAN Number (12 digits)', param: 'uan', type: 'text', placeholder: '123456789012', req: true },
+      { label: 'Date of Birth (YYYY-MM-DD)', param: 'dob', type: 'text', placeholder: '2000-01-01', req: true }
+    ],
+    instructions: ['12-digit UAN number aur DOB sahi dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0027', name: 'Ayushman Card Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Hospital/3D/hospital_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'PM-JAY', badge: 'API LIVE', sortOrder: 27, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/AayushmanInfo.php',
+    desc: 'Ration, Aadhaar, ABHA ya PM-JAY ID aur State se Ayushman beneficiary info check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'ID Type', param: 'id_type', type: 'dropdown', opts: 'ration,aadhaar,abha,pmjay', req: true },
+      { label: 'ID / Ration / ABHA / PMJAY Value', param: 'value', type: 'text', placeholder: 'Enter selected ID value', req: true },
+      { label: 'State Code or Name (e.g. 10 or bihar)', param: 'state', type: 'text', placeholder: '10', req: true }
+    ],
+    instructions: ['ID type ke hisaab se value aur state code (jaise Bihar = 10) dalein.', 'Fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0028', name: 'e-Shram Card PDF', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Printer/3D/printer_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'UAN', badge: 'API LIVE', sortOrder: 28, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/eshram_card_pdf.php',
+    desc: 'Sirf 12-digit UAN number se e-Shram Card PDF turant generate karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'UAN Number (12 digits)', param: 'uan_no', type: 'text', placeholder: '123456789012', req: true }],
+    instructions: ['12-digit UAN number sahi darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0029', name: 'Voter Mobile Link', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png',
+    cat: 'voter', placement: 'main', serverLabel: 'Form 8 Link', badge: 'API LIVE', sortOrder: 29, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/VoterMobileLink.php',
+    desc: 'EPIC / Voter ID number se mobile number link karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Voter ID / EPIC Number', param: 'epic', type: 'text', placeholder: 'ABC1234567', req: true },
+      { label: 'Mobile Number (10 digits)', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }
+    ],
+    instructions: ['Sahi EPIC aur 10-digit mobile number dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0030', name: 'Pincode Verify', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Round%20pushpin/3D/round_pushpin_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'District & State', badge: 'API LIVE', sortOrder: 30, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/pincode-verify.php',
+    desc: '6-digit Indian PIN code se District aur State verify karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'PIN Code (6 digits)', param: 'pincode', type: 'text', placeholder: '110001', req: true }],
+    instructions: ['6-digit PIN code darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0031', name: 'IFSC Verify', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bank/3D/bank_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Bank Branch Info', badge: 'API LIVE', sortOrder: 31, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ifsc-verify.php',
+    desc: '11-character IFSC code se Bank, Branch, City aur State check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'IFSC Code', param: 'ifsc', type: 'text', placeholder: 'SBIN0000001', req: true }],
+    instructions: ['11-character IFSC code sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0032', name: 'UPI to Full Info', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Money%20with%20wings/3D/money_with_wings_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'VPA Lookup', badge: 'API LIVE', sortOrder: 32, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/upi_to_full_info.php',
+    desc: 'UPI ID / VPA se account/payee info fetch karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'UPI ID', param: 'upi_id', type: 'text', placeholder: 'sampleuser@upi', req: true }],
+    instructions: ['Sahi UPI ID darj karein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0033', name: 'Mobile to Account Info', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Mobile%20phone/3D/mobile_phone_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Bank & UPI Info', badge: 'API LIVE', sortOrder: 33, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/Mobile_To_Account_Info.php',
+    desc: '10-digit mobile number se linked UPI, Bank aur IFSC info nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Mobile Number', param: 'mobile', type: 'text', placeholder: '9876543210', req: true }],
+    instructions: ['10-digit mobile number dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0034', name: 'UID to Name', price: 15, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Bust%20in%20silhouette/3D/bust_in_silhouette_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Name Lookup', badge: 'API LIVE', sortOrder: 34, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/uid_to_name.php',
+    desc: '12-digit UID number se naam aur masked mobile check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0035', name: 'Check Aadhaar Validity', price: 10, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Check%20mark%20button/3D/check_mark_button_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Status Check', badge: 'API LIVE', sortOrder: 35, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/check_aadhaar_validity.php',
+    desc: '12-digit UID ki validity, gender, age band aur state check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhaar_no', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0036', name: 'Aadhaar to Ration Info', price: 20, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Shopping%20bags/3D/shopping_bags_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Ration Details', badge: 'API LIVE', sortOrder: 36, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_ration.php',
+    desc: '12-digit UID se Ration Card number, scheme aur members ki info nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'adharfamily', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0037', name: 'Aadhaar to Ration PDF', price: 30, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ration PDF', badge: 'API LIVE', sortOrder: 37, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_ration_pdf.php',
+    desc: '12-digit UID se Ration Card PDF link / download nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'ad2rcpdf', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0038', name: 'Aadhaar to Details', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'print', placement: 'main', serverLabel: 'Full Details', badge: 'API LIVE', sortOrder: 38, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/aadhar_to_details.php',
+    desc: '12-digit UID se naam, address, mobile aur father name details nikalein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0039', name: 'NPCI Status Check', price: 25, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Link/3D/link_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'DBT Seeding', badge: 'API LIVE', sortOrder: 39, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/npci.php',
+    desc: '12-digit UID ka NPCI / DBT bank seeding status check karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar_number', type: 'text', placeholder: '[Aadhaar Redacted]', req: true }],
+    instructions: ['12-digit UID number sahi dalein.', 'API fail hone par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0040', name: 'Ration Card Details', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Ration Details', badge: 'API LIVE', sortOrder: 40, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ration_to_details.php',
+    desc: 'Ration card details — only with the cardholder’s informed consent.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder is present and has authorized this lookup', req: true }
+    ],
+    instructions: ['Use only for the cardholder or with their explicit authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0041', name: 'Ration Card PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ration PDF', badge: 'API LIVE', sortOrder: 41, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ration_to_ration_pdf.php',
+    desc: 'Generate ration card PDF for the verified cardholder.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder is present and has authorized this request', req: true }
+    ],
+    instructions: ['Use only with the cardholder’s authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0042', name: 'UP Ration to UID', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'UP Ration UID Lookup', badge: 'API LIVE', sortOrder: 42, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/up_ration_to_uid.php',
+    desc: 'Restricted identity lookup. Use only for the individual’s own record or with documented authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UP Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter UP ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the individual has explicitly authorized this identity lookup', req: true }
+    ],
+    instructions: ['Do not use to discover or collect another person’s Aadhaar/UID without lawful authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0043', name: 'UP Ration Information', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Book/3D/book_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'UP Ration Info', badge: 'API LIVE', sortOrder: 43, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/up_ration_to_info.php',
+    desc: 'UP ration card and family information for an authorized cardholder.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'UP Ration Card Number', param: 'ration_no', type: 'text', placeholder: 'Enter UP ration card number', req: true },
+      { label: 'Customer Consent', type: 'dropdown', opts: 'I confirm the cardholder has authorized access to this family information', req: true }
+    ],
+    instructions: ['Family information is private; access only with the cardholder’s authorization.', 'API failure par wallet auto-refund hoga.']
+  },
+  {
+    id: 'SRV0044', name: 'Ayushman Card PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Health%20worker/3D/health_worker_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Ayushman PDF', badge: 'API LIVE', sortOrder: 44, deliveryTime: 'Instant',
+    isApi: true, provider: 'quizella', apiEndpoint: '/api/v1/ayushman_card_pdf.php',
+    desc: 'Generate an Ayushman card PDF for the beneficiary or an authorized representative.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Beneficiary ID (PMJAY / Ration / ABHA / Aadhaar ID)', param: 'id', type: 'text', placeholder: 'Enter beneficiary ID', req: true },
+      { label: 'Beneficiary Consent', type: 'dropdown', opts: 'I confirm the beneficiary has authorized this request', req: true }
+    ],
+    instructions: ['Use only for the beneficiary or with their explicit authorization.', 'API failure par wallet auto-refund hoga.']
   }
 ];
+
+const ADDITIONAL_SERVICES = [
+  {
+    id: 'SRV0045', name: 'Learning Licence PDF', price: 8, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
+    cat: 'exam', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 45, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/learning_licence_pdf.php',
+    desc: 'Learning Licence application number se PDF generate karein.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Application Number', param: 'application_no', type: 'text', req: true, placeholder: '1234567890' }],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0046', name: 'RC Pro PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 46, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/RCPro.php',
+    desc: 'Vehicle RC PDF — card template chuniye.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Vehicle Registration Number', param: 'vehicle', type: 'text', req: true, placeholder: 'MH34AA7482' },
+      { label: 'RC Template', param: 'type', type: 'dropdown', req: true, opts: 'chip,non_chip,chip_new,non_chip_new,haryana,kolkata' },
+      { label: 'Father / Husband Name Override', param: 'fathername', type: 'text', req: false, placeholder: 'Optional' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0047', name: 'Driving Licence PDF', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 47, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/dl_pdf.php',
+    desc: 'Driving / Learner Licence PDF.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'DL / LL Number', param: 'dl_number', type: 'text', req: true, placeholder: 'XX0020200000000' },
+      { label: 'Date of Birth (DD-MM-YYYY)', param: 'dob', type: 'text', req: true, placeholder: '01-01-1990' },
+      { label: 'Relation', param: 'relation', type: 'dropdown', req: false, opts: 'DL No,LL No' },
+      { label: 'Light Blue Background', param: 'background', type: 'dropdown', req: false, opts: 'true,false' },
+      { label: 'Card Type', param: 'card_type', type: 'dropdown', req: false, opts: '1,2' },
+      { label: 'Render Scale', param: 'scale', type: 'dropdown', req: false, opts: '1,2,3,4' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0048', name: 'DL Information', price: 6, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 48, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/Dl_Info.php',
+    desc: 'Driving Licence status/details lookup.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Driving Licence Number', param: 'dlinfo', type: 'text', req: true, placeholder: 'XX0020200000000' }],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0049', name: 'DL to Mobile Number Find', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 49, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/dl_to_number.php',
+    desc: 'DL holder mobile lookup; use only with the licence holder’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Driving Licence Number', param: 'dlinfo', type: 'text', req: true, placeholder: 'XX0020200000000' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the licence holder authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0050', name: 'Mobile to Vehicle Find', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 50, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/number_to_vehicle_find.php',
+    desc: 'Linked vehicle lookup; use only with the mobile owner’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Mobile Number (10 digits)', param: 'mobile', type: 'text', req: true, placeholder: '9876543210' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the mobile owner authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0051', name: 'Vehicle to Mobile Find', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 51, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/vehicle_to_number_find.php',
+    desc: 'Linked mobile lookup; use only with the vehicle owner’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Vehicle Registration Number', param: 'vehicle_no', type: 'text', req: true, placeholder: 'XX00AB1234' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the vehicle owner authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0052', name: 'GST Verification', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 52, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/gst_verification.php',
+    desc: 'Verify a GSTIN and registration status.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'GSTIN (15 characters)', param: 'gst', type: 'text', req: true, placeholder: '00ABCDE1234F1Z5' }],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0053', name: 'Mobile to PAN Basic', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 53, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/mobile_to_pan_basic.php',
+    desc: 'Mobile-to-PAN lookup; use only with the customer’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Mobile Number (10 digits)', param: 'mobile_number', type: 'text', req: true, placeholder: '9876543210' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the customer authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0054', name: 'Get PAN Number', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 54, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/get_pan_number.php',
+    desc: 'PAN lookup by mobile; use only with the customer’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Mobile Number (10 digits)', param: 'mobile', type: 'text', req: true, placeholder: '9876543210' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the customer authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0055', name: 'PAN to Aadhaar Lookup', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 55, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/pan_to_aadhar.php',
+    desc: 'Identity mapping lookup; use only for the customer’s own record or with documented authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'PAN Number', param: 'pan', type: 'text', req: true, placeholder: 'ABCDE1234F' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the customer authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0056', name: 'Mobile Number to Details', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 56, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/number_to_details.php',
+    desc: 'Mobile subscriber details lookup; use only with the subscriber’s explicit authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Mobile Number (10 digits)', param: 'number', type: 'text', req: true, placeholder: '9876543210' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the subscriber authorized this lookup' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0057', name: 'MP Samagra Details', price: 2, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'form', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 57, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/mp_samagra.php',
+    desc: 'MP Samagra member lookup for the member or authorized representative.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Samagra ID (8–9 digits)', param: 'samagra_id', type: 'text', req: true, placeholder: '123456789' }],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0058', name: 'ABHA Card Without OTP', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 58, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/abha_without_otp.php',
+    desc: 'ABHA creation/lookup endpoint. Disabled until provider authorization and compliant identity verification are confirmed.',
+    on: false, visCust: false, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'uid', type: 'text', req: true, placeholder: 'Enter Aadhaar only through secure verified flow' },
+      { label: 'Full Name as per Aadhaar', param: 'name', type: 'text', req: true, placeholder: 'Applicant full name' },
+      { label: 'Date of Birth (DD-MM-YYYY)', param: 'dob', type: 'text', req: true, placeholder: '01-01-1995' },
+      { label: 'Consent Confirmation', param: 'consent', type: 'dropdown', req: true, opts: 'I confirm the applicant authorized this request' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0059', name: 'Farmer Card New', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 59, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/FarmerCard_New.php',
+    desc: 'Generate new farmer card PDF.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', req: true, placeholder: 'Enter Aadhaar number' },
+      { label: 'Template Number', param: 'tpl', type: 'dropdown', req: false, opts: '1,2,3' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0060', name: 'Farmer Card Old', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 60, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/FarmerCard_Old.php',
+    desc: 'Generate old-format farmer card PDF.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Aadhaar Number (12 digits)', param: 'aadhaar', type: 'text', req: true, placeholder: 'Enter Aadhaar number' },
+      { label: 'Template Number', param: 'tpl', type: 'dropdown', req: false, opts: '2,1,3' }
+    ],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0061', name: 'Farmer Card New V2', price: 5, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Quizella API', badge: 'API LIVE',
+    sortOrder: 61, deliveryTime: 'Instant', isApi: true, provider: 'quizella',
+    apiEndpoint: '/api/v1/FarmerCard_NewV2.php',
+    desc: 'Generate farmer card PDF (V2 format).',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [{ label: 'Aadhaar Number (12 digits)', param: 'aadhar', type: 'text', req: true, placeholder: 'Enter Aadhaar number' }],
+    instructions: ['Sahi details darj karein.', 'API failure par auto-refund hoga.']
+  },
+  {
+    id: 'SRV0062', name: 'Voter PDF Instant', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Ballot%20box%20with%20ballot/3D/ballot_box_with_ballot_3d.png',
+    cat: 'voter', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 62, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Voter PDF processing by staff.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Voter ID / EPIC Number', type: 'text', placeholder: 'Enter Voter ID / EPIC Number', req: true },
+      { label: 'Applicant Mobile Number', type: 'text', placeholder: 'Enter Applicant Mobile Number', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0063', name: 'Vehicle RC PDF', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Automobile/3D/automobile_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 63, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Vehicle RC PDF processing by staff.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Vehicle Registration Number', type: 'text', placeholder: 'Enter Vehicle Registration Number', req: true },
+      { label: 'Applicant Mobile Number', type: 'text', placeholder: 'Enter Applicant Mobile Number', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0064', name: 'Driving Licence (DL) PDF HD', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Identification%20card/3D/identification_card_3d.png',
+    cat: 'vehicle', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 64, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'High-quality DL PDF processing by staff.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Driving Licence Number', type: 'text', placeholder: 'Enter Driving Licence Number', req: true },
+      { label: 'Date of Birth', type: 'text', placeholder: 'Enter Date of Birth', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0065', name: 'PAN Find (Aadhaar / Mobile)', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Credit%20card/3D/credit_card_3d.png',
+    cat: 'pan', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 65, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'PAN assistance with customer authorization.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Customer Name', type: 'text', placeholder: 'Enter Customer Name', req: true },
+      { label: 'Aadhaar / Mobile (only with consent)', type: 'text', placeholder: 'Enter Aadhaar / Mobile (only with consent)', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0066', name: 'Kisan DBT / Agristack Card', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Tractor/3D/tractor_3d.png',
+    cat: 'farmer', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 66, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Kisan DBT / Agristack card staff service.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Farmer Name', type: 'text', placeholder: 'Enter Farmer Name', req: true },
+      { label: 'Registered Mobile Number', type: 'text', placeholder: 'Enter Registered Mobile Number', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0067', name: 'Learning Licence Request', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
+    cat: 'exam', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 67, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Learning licence application assistance.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Applicant Name', type: 'text', placeholder: 'Enter Applicant Name', req: true },
+      { label: 'Application Number', type: 'text', placeholder: 'Enter Application Number', req: true },
+      { label: 'Date of Birth', type: 'text', placeholder: 'Enter Date of Birth', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0068', name: 'Birth Certificate (Original QR)', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Page%20facing%20up/3D/page_facing_up_3d.png',
+    cat: 'pdf', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 68, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Birth certificate request handled by staff after document verification.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Applicant Name', type: 'text', placeholder: 'Enter Applicant Name', req: true },
+      { label: 'Date of Birth', type: 'text', placeholder: 'Enter Date of Birth', req: true },
+      { label: 'Registration Number', type: 'text', placeholder: 'Enter Registration Number', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  },
+  {
+    id: 'SRV0069', name: 'LL EXAM', price: 0, discount: 0, commission: 0,
+    icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png',
+    cat: 'exam', placement: 'main', serverLabel: 'Tap for rate', badge: 'MANUAL',
+    sortOrder: 69, deliveryTime: 'Staff', isApi: false, provider: 'manual',
+    desc: 'Learning licence exam assistance.',
+    on: true, visCust: true, visStaff: true, archived: false,
+    fields: [
+      { label: 'Application Number', type: 'text', placeholder: 'Enter Application Number', req: true },
+      { label: 'Date of Birth', type: 'text', placeholder: 'Enter Date of Birth', req: true }
+    ],
+    instructions: ['Sahi details aur supporting documents dein.', 'Staff verification ke baad service process hogi.']
+  }
+];
+const ALL_SEED_SERVICES = [...SEED_SERVICES, ...ADDITIONAL_SERVICES];
 
 const HUB_TILES = [
   { id: 'exam', label: 'LL Exam VIP', icon: 'https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Scroll/3D/scroll_3d.png' },
@@ -199,8 +823,11 @@ async function hash(p) {
 
 function ensureSeedServices() {
   if (!Array.isArray(D.services)) D.services = [];
-  SEED_SERVICES.forEach(seed => {
-    if (!D.services.some(s => s && s.id === seed.id)) D.services.push(JSON.parse(JSON.stringify(seed)));
+  const norm = str => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  ALL_SEED_SERVICES.forEach(seed => {
+    const idx = D.services.findIndex(s => s && (s.id === seed.id || norm(s.name) === norm(seed.name)));
+    if (idx > -1) D.services[idx] = { ...D.services[idx], ...seed };
+    else D.services.push(JSON.parse(JSON.stringify(seed)));
   });
 }
 
