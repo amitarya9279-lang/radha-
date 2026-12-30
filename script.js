@@ -1732,7 +1732,7 @@ async function submitOrder(id) {
     const requestKey = `${me.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const res = await fetchWithTimeout('/api/orders/submit', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: me.id, sid: s.id, requestKey, formData, apiPayload })
+      body: JSON.stringify({ uid: me.id, sid: s.id, serviceId: s.id, serviceName: s.name, service: s, requestKey, formData, apiPayload, customer: { id: me.id, name: me.name || me.username || '', mobile: me.mobile || '' }, price: finalPrice(s), submittedAt: new Date().toISOString(), source: 'customer-portal' })
     }, 15000);
     const created = await res.json().catch(() => ({}));
     if (!res.ok || !created.ok || !created.order) {
@@ -1746,7 +1746,7 @@ async function submitOrder(id) {
         const retryKey = requestKey + '-r1';
         const retryRes = await fetchWithTimeout('/api/orders/submit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ uid: me.id, sid: s.id, requestKey: retryKey, formData, apiPayload })
+          body: JSON.stringify({ uid: me.id, sid: s.id, serviceId: s.id, serviceName: s.name, service: s, requestKey: retryKey, formData, apiPayload, customer: { id: me.id, name: me.name || me.username || '', mobile: me.mobile || '' }, price: finalPrice(s), submittedAt: new Date().toISOString(), source: 'customer-portal' })
         }, 20000);
         const retryCreated = await retryRes.json().catch(() => ({}));
         if (retryRes.ok && retryCreated.ok && retryCreated.order) {
@@ -1814,4 +1814,3 @@ function ordersTable(list) {
 }
 
 window.addEventListener('DOMContentLoaded', init);
-
