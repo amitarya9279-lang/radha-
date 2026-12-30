@@ -1508,4 +1508,302 @@ function adminApiServicesTab() {
 }
 
 function adminManualServicesTab() {
-  const list = D.services.filter(s => !
+  const list = D.services.filter(s => !s.archived && !s.isApi);
+  return `<div class="card"><h3>🛠️ Manual Services (${list.length})</h3><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Price</th><th>Status</th><th>Action</th></tr>
+    ${list.map(s => `<tr><td>${s.id}</td><td><b>${esc(s.name)}</b></td><td>${rupee(s.price)}</td><td><span class="tag ${s.on!==false?'ON':'OFF'}">${s.on!==false?'ON':'OFF'}</span></td><td><button class="btn s ${s.on!==false?'r':'g'}" onclick="adminToggleServiceOn('${s.id}')">${s.on!==false?'OFF':'ON'}</button></td></tr>`).join('')}
+  </table></div></div>`;
+}
+
+async function adminToggleServiceOn(id) {
+  const s = D.services.find(x => x.id === id);
+  if (!s) return;
+  s.on = s.on === false ? true : false;
+  await syncRemote(true);
+  render();
+}
+
+function adminWalletTab() {
+  return `<div class="card"><h3>💳 Wallet Transactions (${D.walletTxns.length})</h3><div class="tw"><table><tr><th>Time</th><th>User</th><th>Type</th><th>Amount</th><th>Reason</th></tr>
+    ${D.walletTxns.slice(0, 50).map(t => `<tr><td>${esc(t.t)}</td><td>${esc(t.uname || t.uid)}</td><td><b>${esc(t.type)}</b></td><td>${rupee(t.amt)}</td><td>${esc(t.reason)}</td></tr>`).join('')}
+  </table></div></div>`;
+}
+
+function adminPaymentsTab() {
+  return `<div class="card"><h3>💰 Payment Gateway History (${D.pays.length})</h3><div class="tw"><table><tr><th>ID</th><th>User</th><th>Amount</th><th>Method / Ref</th><th>Status</th><th>Time</th></tr>
+    ${D.pays.map(p => `<tr><td>${esc(p.id)}</td><td>${esc(p.uname)}</td><td><b>${rupee(p.amt)}</b></td><td>${esc(p.method || 'Razorpay')} · ${esc(p.utr || '')}</td><td><span class="tag ${esc(p.status)}">${esc(p.status)}</span></td><td><small>${esc(p.t)}</small></td></tr>`).join('')}
+  </table></div></div>`;
+}
+
+function adminWebSettingsTab() {
+  const S = D.settings || {};
+  return `<div class="card"><h3>⚙️ Portal Settings</h3>
+    <div class="admin-grid-2">
+      <div><label>Portal Name</label><input id="ws_title" value="${esc(S.title||'')}"></div>
+      <div><label>Notice</label><input id="ws_notice" value="${esc(S.notice||'')}"></div>
+      <div><label>Quizella API Key</label><input id="ws_qkey" type="password" value="${esc(S.quizellaApiKey||'')}"></div>
+      <div><label>Telegram Bot Token</label><input id="ws_tgtoken" type="password" value="${esc(S.tgBotToken||'')}"></div>
+      <div><label>Telegram Chat ID</label><input id="ws_tgchat" value="${esc(S.tgChatId||'')}"></div>
+    </div>
+    <button class="btn g" style="margin-top:10px" onclick="adminSaveWebSettings()">💾 Save Settings</button>
+  </div>`;
+}
+
+async function adminSaveWebSettings() {
+  D.settings.title = ($('#ws_title').value || '').trim() || 'FAST PRINT PORTAL';
+  D.settings.notice = ($('#ws_notice').value || '').trim();
+  const qk = ($('#ws_qkey').value || '').trim();
+  if (qk) D.settings.quizellaApiKey = qk;
+  const tkt = ($('#ws_tgtoken').value || '').trim();
+  const tgc = ($('#ws_tgchat').value || '').trim();
+  if (tkt) D.settings.tgBotToken = tkt;
+  if (tgc) D.settings.tgChatId = tgc;
+  await syncRemote(true);
+  toast('Settings saved!');
+  render();
+}
+
+function adminBackupTab() {
+  return `<div class="card"><h3>🛡️ Activity Logs (${D.logs.length})</h3><div class="tw"><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr>
+    ${D.logs.slice(0, 50).map(l => `<tr><td>${esc(l.t)}</td><td>${esc(l.by)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td></tr>`).join('')}
+  </table></div></div>`;
+}
+
+// --- RESTORED CUSTOMER DASHBOARD WITH TOP VIP BANNER, HUB TILES, PROMO SIDE & BRIGHT-BLUE 3D CARDS ---
+function dashView() {
+  const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
+  const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
+  const doneCnt = myOrds.filter(o => o.status === 'Completed').length;
+  const allVis = D.services.filter(s => !s.archived && s.on !== false);
+  const vipSvc = allVis.find(s => s.id === 'SRV0009');
+  const filtered = allVis.filter(s => activeHub === 'all' || s.cat === activeHub);
+  const apiList = filtered.filter(s => s.isApi);
+  const manualList = filtered.filter(s => !s.isApi && s.id !== (vipSvc && vipSvc.id));
+
+  return `
+  <div class="stat-grid-4">
+    <div class="stat-card-v2 blue"><div class="stat-ico-circle">💳</div><div><small>Wallet Balance</small><b>${rupee(me.wallet)}</b></div></div>
+    <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${myOrds.length}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending</small><b>${pendingCnt}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">✅</div><div><small>Completed</small><b>${doneCnt}</b></div></div>
+  </div>
+
+  ${vipSvc ? `
+    <div class="vip-banner-v2" onclick="openServiceDetail('${vipSvc.id}')">
+      <div class="vip-left">
+        <div class="vip-crown">👑</div>
+        <div>
+          <span class="vip-pill">👑 TOP PREMIUM SERVICE</span>
+          <h3>${esc(vipSvc.name)} — ${rupee(finalPrice(vipSvc))}</h3>
+          <small>${esc(vipSvc.desc || 'Sabse premium service — Admin ke Reject karne par hi wallet refund.')}</small>
+        </div>
+      </div>
+      <button class="vip-btn" type="button">Open VIP Desk →</button>
+    </div>
+  ` : ''}
+
+  <div class="search-bar-v2" onclick="openSearchModal()">
+    <span>🔍 Yahan service ka naam dhoondhein...</span>
+    <kbd>Ctrl + K</kbd>
+  </div>
+
+  <div class="hub-row-v2">
+    ${HUB_TILES.map(t => `<button class="hub-tile-v2 ${activeHub===t.id?'on':''}" onclick="activeHub='${t.id}';render()"><img src="${t.icon}" alt="${esc(t.label)}"><span>${esc(t.label)}</span></button>`).join('')}
+    <button class="hub-hide-btn" onclick="hubOpen=!hubOpen;render()">${hubOpen ? 'Hide Sub Box ▲' : 'Show Sub Box ▼'}</button>
+  </div>
+
+  ${hubOpen ? `
+    <section class="sec-panel">
+      <div class="sec-hdr api">
+        <span>⚡ Instant API Services (${apiList.length})</span>
+        <small>✅ Fast • Secure • Reliable</small>
+      </div>
+      <div class="api-body-wrap">
+        <div class="api-grid-v2">
+          ${apiList.map(s => `
+            <div class="api-card-v2" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Instant API')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="badge-api-live">API LIVE</span>
+                <button class="btn-apply-green" type="button">Apply →</button>
+              </div>
+            </div>
+          `).join('') || '<p style="color:var(--mut)">Is category me koi API service nahi hai.</p>'}
+        </div>
+        <div class="api-promo-side">
+          <div class="api-promo-check">✓</div>
+          <b>Instant<br>API Services</b>
+          <span class="api-promo-pill">100% Reliable</span>
+          <div style="color:#facc15;font-size:13px;letter-spacing:2px">★★★★★</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec-panel">
+      <div class="sec-hdr manual">
+        <span>🛠️ Manual & Staff Services (${manualList.length})</span>
+        <small>👍 Easy Process • Quick Service</small>
+      </div>
+      <div class="manual-grid-v2">
+        ${manualList.map((s, i) => {
+          const col = CARD_COLORS[i % CARD_COLORS.length];
+          return `
+            <div class="manual-card-v2" style="--card-c:${col}" onclick="openServiceDetail('${s.id}')">
+              <div class="svc-row-v2">
+                <div class="svc-ico-v2" style="background:${col}18"><img src="${esc(s.icon)}" alt=""></div>
+                <div><b>${esc(s.name)}</b><small>${esc(s.serverLabel || 'Tap for rate')}</small></div>
+              </div>
+              <div class="svc-foot-v2">
+                <span class="tap-rate-lbl">Tap for rate</span>
+                <button class="btn-apply-col" type="button">Apply →</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p style="color:var(--mut)">Is category me koi Manual service nahi hai.</p>'}
+      </div>
+    </section>
+  ` : ''}
+
+  <section class="sec-panel">
+    <div class="sec-hdr orders">
+      <span>🕒 Recent Orders</span>
+      <button class="vip-btn" style="padding:5px 12px;font-size:11.5px" onclick="view='orders';render()">View All Orders →</button>
+    </div>
+    <div style="padding:0">${ordersTable(myOrds.slice(0, 5))}</div>
+  </section>`;
+}
+
+function openServiceDetail(id) {
+  selectedService = D.services.find(s => s.id === id);
+  view = 'service_detail';
+  render();
+}
+
+function serviceDetailView() {
+  const s = selectedService;
+  if (!s) return '<div class="card">Service nahi mili</div>';
+  const fp = finalPrice(s);
+  const low = me.role !== 'admin' && Number(me.wallet || 0) < fp;
+  return `
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3>${esc(s.name)} — ${rupee(fp)}</h3>
+      <button class="btn s dark" onclick="view='dash';render()">← Back</button>
+    </div>
+    ${(s.fields || []).map((f, i) => `
+      <div style="margin-bottom:10px"><label>${esc(f.label)} ${f.req ? '*' : ''}</label>
+      ${f.type === 'dropdown'
+        ? `<select id="sf_${i}">${(f.opts || '').split(',').map(o => `<option value="${esc(o.trim().startsWith('--')?'':o.trim())}">${esc(o.trim())}</option>`).join('')}</select>`
+        : f.type === 'file'
+          ? `<input id="sf_${i}" type="file" accept=".jpg,.jpeg,.png,.pdf">`
+          : `<input id="sf_${i}" type="${f.type || 'text'}" placeholder="${esc(f.placeholder || '')}">`}
+      </div>`).join('')}
+    <button id="sd_submit_btn" class="btn g" style="width:100%" onclick="submitOrder('${s.id}')" ${(low || isSubmitting) ? 'disabled' : ''}>${isSubmitting ? '<span class="pp-spinner"></span>Submitting...' : (s.isApi ? '⚡ Run API' : '✈ Submit Order')}</button>
+  </div>`;
+}
+
+async function submitOrder(id) {
+  if (isSubmitting) return;
+  const s = D.services.find(x => x.id === id);
+  if (!s) return;
+  const formData = {}, apiPayload = {};
+  for (let i = 0; i < (s.fields || []).length; i++) {
+    const f = s.fields[i], el = $('#sf_' + i);
+    if (!el) continue;
+    const isFile = f.type === 'file';
+    const rawVal = isFile ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
+    if (f.req && !rawVal) return toast(`${f.label} zaroori hai.`);
+    let val = rawVal;
+    if (isFile && el.files && el.files[0]) {
+      val = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(el.files[0].name); fr.readAsDataURL(el.files[0]); });
+    }
+    formData[f.label] = val;
+    if (val) apiPayload[f.param || f.label] = val;
+  }
+
+  isSubmitting = true;
+  const btn = $('#sd_submit_btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="pp-spinner"></span>Submitting...'; }
+  try {
+    const requestKey = `${me.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const res = await fetchWithTimeout('/api/orders/submit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: me.id, sid: s.id, requestKey, formData, apiPayload })
+    }, 15000);
+    const created = await res.json().catch(() => ({}));
+    if (!res.ok || !created.ok || !created.order) {
+      if (String(created.error || '').toLowerCase().includes('service unavailable')) {
+        ensureSeedServices();
+        await syncRemote(true);
+        const retryRes = await fetchWithTimeout('/api/orders/submit', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uid: me.id, sid: s.id, requestKey, formData, apiPayload })
+        }, 15000);
+        const retryCreated = await retryRes.json().catch(() => ({}));
+        if (retryRes.ok && retryCreated.ok && retryCreated.order) {
+          created.ok = true;
+          created.order = retryCreated.order;
+          created.wallet = retryCreated.wallet;
+        } else {
+          return toast(retryCreated.error || 'Service unavailable — ek baar Admin Panel me Service ON karein.');
+        }
+      } else {
+        return toast(created.error || 'Order submit fail hua.');
+      }
+    }
+    me.wallet = Number(created.wallet ?? me.wallet);
+    if (s.isApi && s.apiEndpoint) {
+      const apiRes = await fetchWithTimeout('/api/quizella-proxy', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: s.apiEndpoint, payload: apiPayload, orderId: created.order.id })
+      }, 30000);
+      const apiJson = await apiRes.json().catch(() => ({ ok: false }));
+      await fetch('/api/orders/api-result', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: created.order.id, ok: apiRes.ok && apiJson.ok, result: apiJson.data, error: apiJson.error })
+      });
+    }
+    await syncRemote(false);
+    view = 'orders';
+    render();
+    toast(`Order #${created.order.id} submit ho gaya!`);
+  } catch (e) {
+    toast('Order submit error: ' + (e.message || 'Network timeout'));
+  } finally {
+    isSubmitting = false;
+    if (btn && $('#sd_submit_btn')) { btn.disabled = false; btn.textContent = s.isApi ? '⚡ Run API' : '✈ Submit Order'; }
+  }
+}
+
+function walletView() {
+  return `<div class="card"><h3>Wallet Balance: ${rupee(me.wallet)}</h3><label>Add Amount (₹)</label><input id="rzp_amt" type="number" min="1" placeholder="100"><button class="btn g" style="margin-top:8px" onclick="startRazorpayPayment()">💳 Add Money</button></div>`;
+}
+
+async function startRazorpayPayment() {
+  const amt = Math.round(Number($('#rzp_amt').value || 0));
+  if (amt < 1) return toast('Sahi amount dalein');
+  if (typeof Razorpay === 'undefined') return toast('Razorpay load nahi hua');
+  const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt, uid: me.id }) });
+  const order = await res.json().catch(() => ({}));
+  if (!res.ok || !order.orderId) return toast(order.error || 'Order create fail');
+  new Razorpay({
+    key: order.keyId, amount: order.amount, currency: 'INR', name: D.settings.title || 'FAST PRINT PORTAL', order_id: order.orderId,
+    handler: async resp => {
+      const vr = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resp, uid: me.id, amount: amt }) });
+      const vj = await vr.json().catch(() => ({}));
+      if (vr.ok && vj.ok) { me.wallet = Number(vj.wallet); await syncRemote(false); toast(`₹${amt} added!`); render(); }
+      else toast(vj.error || 'Verify fail');
+    }
+  }).open();
+}
+
+function ordersTable(list) {
+  return list.length ? `<div class="tw"><table><tr><th>ID</th><th>Service</th><th>Price</th><th>Status</th><th>Result / File</th></tr>${list.map(o => `<tr>
+    <td><b>#${esc(o.id)}</b></td><td>${esc(o.sname)}</td><td>${rupee(o.price)}</td><td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+    <td>${o.status === 'Rejected' ? `<span style="color:#dc2626">${esc(o.rejectReason || 'Rejected')}</span>` : (o.resultImage ? `<a href="${o.resultImage}" download="${esc(o.resultFileName || o.id + '.png')}" class="btn s g">⬇ Download File</a>` : esc(o.adminNote || '-'))}</td>
+  </tr>`).join('')}</table></div>` : '<p style="padding:14px;color:var(--mut)">No orders</p>';
+}
+
+window.addEventListener('DOMContentLoaded', init);
