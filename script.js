@@ -860,7 +860,6 @@ async function fetchWithTimeout(url, opts = {}, ms = 12000) {
 async function syncRemote(push = false) {
   try {
     if (push) {
-      // Lightweight state push: avoid re-uploading huge base64 images inside orders
       const safeData = { ...D, services: (D.services || []).map(s => ({ ...s, on: s.on !== false, archived: false })) };
       const res = await fetchWithTimeout('/api/state', {
         method: 'PUT',
@@ -890,8 +889,6 @@ function installMasterTheme() {
     button:active:not(:disabled) { transform:scale(0.97) !important; }
     button:disabled { opacity:.72; cursor:wait !important; }
     .pp-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:ppSpin .65s linear infinite; vertical-align:middle; margin-right:6px; }
-
-    /* Bright-Blue Customer Portal Theme */
     .pp-topbar { background:linear-gradient(105deg,#062b69,#0755bd 72%,#0877ec) !important; color:#fff !important; box-shadow:0 5px 18px #0b3d8524 !important; }
     .main-layout { background:#f2f7ff !important; gap:12px !important; }
     .left-bar { background:#fff !important; border:1px solid #d9e5f7 !important; box-shadow:0 4px 18px #123e7710 !important; border-radius:16px !important; }
@@ -903,8 +900,6 @@ function installMasterTheme() {
     .sec-hdr.api { background:linear-gradient(90deg,#075bd2,#1687f5) !important; color:#fff !important; }
     .sec-hdr.manual { background:linear-gradient(90deg,#5b31d6,#8b39ed) !important; color:#fff !important; }
     .sec-hdr.orders { background:linear-gradient(90deg,#078a51,#16ad67) !important; color:#fff !important; }
-
-    /* VIP Banner, Search Bar, Hub Tiles & Promo Side */
     .vip-banner-v2 { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; margin:12px 0; border-radius:16px; background:linear-gradient(115deg,#09224d,#123e8a 60%,#1d4ed8); color:#fff; cursor:pointer; border:1.5px solid #e6c64b !important; box-shadow:0 6px 18px #17457b26 !important; transition:transform .16s ease; }
     .vip-banner-v2:hover { transform:translateY(-2px); }
     .vip-left { display:flex; align-items:center; gap:12px; }
@@ -938,8 +933,6 @@ function installMasterTheme() {
     .api-promo-side { background:linear-gradient(160deg,#075bd2,#062b69); color:#fff; padding:16px 12px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; border-radius:16px !important; box-shadow:0 6px 16px #0646a533 !important; }
     .api-promo-check { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#22c55e; font-weight:900; }
     .api-promo-pill { font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.16); }
-
-    /* Master Admin Panel */
     .adm-alert-box { background:linear-gradient(90deg,#fff1f2,#ffe4e6); border:1.5px solid #fda4af; border-radius:14px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; color:#9f1239; font-size:13px; }
     .adm-data-grid { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
     .adm-kv { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:2px 7px; font-size:11px; color:#0f172a; }
@@ -1020,7 +1013,6 @@ async function init() {
   render();
   await syncRemote(false);
   ensureSeedServices();
-  // Seed services ko server par sync karein taaki /api/orders/submit ko 'Service unavailable' na mile
   await syncRemote(true);
   __lastKnownRev = D.rev || 0;
   if (sid) {
@@ -1096,7 +1088,6 @@ function secretDeskView() {
   return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option><option value="distributor">Distributor Login</option><option value="operator">Operator Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button id="sec_login_btn" class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
 }
 
-// --- FAST DEDICATED LOGIN ---
 async function custLogin() {
   if (isAuthBusy) return;
   const u = ($('#u_name').value || '').trim();
@@ -1126,7 +1117,6 @@ async function custLogin() {
   }
 }
 
-// --- FAST DEDICATED REGISTER (No heavy PUT /api/state) ---
 async function custReg() {
   if (isAuthBusy) return;
   const n = ($('#reg_n').value || '').trim();
@@ -1570,7 +1560,6 @@ function adminBackupTab() {
   </table></div></div>`;
 }
 
-// --- RESTORED CUSTOMER DASHBOARD WITH TOP VIP BANNER, HUB TILES, PROMO SIDE & BRIGHT-BLUE 3D CARDS ---
 function dashView() {
   const myOrds = D.orders.filter(o => me.role === 'admin' || o.uid === me.id);
   const pendingCnt = myOrds.filter(o => o.status === 'Pending').length;
@@ -1737,7 +1726,6 @@ async function submitOrder(id) {
     const created = await res.json().catch(() => ({}));
     if (!res.ok || !created.ok || !created.order) {
       if (String(created.error || '').toLowerCase().includes('service unavailable')) {
-        // Force refresh, re-seed, force service ON, push to server, then retry submit
         await syncRemote(false);
         ensureSeedServices();
         const targetSvc = (D.services || []).find(x => x && x.id === s.id);
@@ -1754,7 +1742,7 @@ async function submitOrder(id) {
           created.order = retryCreated.order;
           created.wallet = retryCreated.wallet;
         } else {
-          return toast((retryCreated.error || 'Service unavailable') + ' (Server pe ' + s.id + ' sync nahi hua — Admin Panel > Manual Services me ek baar OFF/ON karein ya server.js update karein)');
+          return toast((retryCreated.error || 'Service unavailable') + ' (Server pe ' + s.id + ' sync nahi hua)');
         }
       } else {
         return toast(created.error || 'Order submit fail hua.');
@@ -1791,7 +1779,16 @@ function walletView() {
 async function startRazorpayPayment() {
   const amt = Math.round(Number($('#rzp_amt').value || 0));
   if (amt < 1) return toast('Sahi amount dalein');
-  if (typeof Razorpay === 'undefined') return toast('Razorpay load nahi hua');
+  if (typeof Razorpay === 'undefined') {
+    await new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = resolve;
+      s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+    if (typeof Razorpay === 'undefined') return toast('Razorpay load nahi hua');
+  }
   const res = await fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt, uid: me.id }) });
   const order = await res.json().catch(() => ({}));
   if (!res.ok || !order.orderId) return toast(order.error || 'Order create fail');
