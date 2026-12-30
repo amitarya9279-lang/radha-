@@ -1016,7 +1016,23 @@ async function init() {
   ensureSeedServices();
   const sid = getLockedSessionId();
   render();
+  await syncRemote(false);async function init() {
+  installMasterTheme();
+  ensureSeedServices();
+  const sid = getLockedSessionId();
+  render();
   await syncRemote(false);
+  ensureSeedServices();
+  // Seed services ko server par sync karein taaki /api/orders/submit ko 'Service unavailable' na mile
+  await syncRemote(true);
+  __lastKnownRev = D.rev || 0;
+  if (sid) {
+    const found = D.users.find(u => u.id === sid);
+    if (found) me = found;
+  }
+  render();
+  startSafeBackgroundPoll();
+}
   __lastKnownRev = D.rev || 0;
   if (sid) {
     const found = D.users.find(u => u.id === sid);
