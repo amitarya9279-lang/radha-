@@ -1814,3 +1814,4 @@ function ordersTable(list) {
 }
 
 window.addEventListener('DOMContentLoaded', init);
+
