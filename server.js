@@ -12,8 +12,8 @@ const DATA_DIR = process.env.DATA_DIR || __dirname;
 const FILE = path.join(DATA_DIR, 'data.json');
 const MAX_BODY = 100 * 1024 * 1024;
 
-const RZP_KEY_ID = (process.env.RZP_KEY_ID || '').trim();
-const RZP_KEY_SECRET = (process.env.RZP_KEY_SECRET || '').trim();
+const RZP_KEY_ID = (process.env.RZP_KEY_ID || process.env.RAZORPAY_KEY_ID || '').trim();
+const RZP_KEY_SECRET = (process.env.RZP_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || '').trim();
 const rzp = (Razorpay && RZP_KEY_ID && RZP_KEY_SECRET)
   ? new Razorpay({ key_id: RZP_KEY_ID, key_secret: RZP_KEY_SECRET })
   : null;
@@ -23,6 +23,19 @@ const QUIZZELLA_BASE_URL = (process.env.QUIZZELLA_BASE_URL || 'https://quizella.
 
 const TG_BOT_TOKEN = (process.env.TG_BOT_TOKEN || '').trim();
 const TG_CHAT_ID = (process.env.TG_CHAT_ID || '').trim();
+
+const FALLBACK_SERVICES = {
+  SRV0009: { id: 'SRV0009', name: 'LL EXAM ADVANCE — 10 MINUTE KE ANDAR', price: 40, discount: 0, isApi: false, on: true, archived: false },
+  SRV0011: { id: 'SRV0011', name: 'PAN Apply Correction', price: 150, discount: 0, isApi: false, on: true, archived: false },
+  SRV0062: { id: 'SRV0062', name: 'Voter PDF Instant', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0063: { id: 'SRV0063', name: 'Vehicle RC PDF', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0064: { id: 'SRV0064', name: 'Driving Licence (DL) PDF HD', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0065: { id: 'SRV0065', name: 'PAN Find (Aadhaar / Mobile)', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0066: { id: 'SRV0066', name: 'Kisan DBT / Agristack Card', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0067: { id: 'SRV0067', name: 'Learning Licence Request', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0068: { id: 'SRV0068', name: 'Birth Certificate (Original QR)', price: 0, discount: 0, isApi: false, on: true, archived: false },
+  SRV0069: { id: 'SRV0069', name: 'LL EXAM', price: 0, discount: 0, isApi: false, on: true, archived: false }
+};
 
 let state = {
   users: [], services: [], orders: [], pays: [], complaints: [], patches: [], logs: [], notifications: [], walletTxns: [],
@@ -51,7 +64,20 @@ function ensureArrays() {
   if (!state.seq) state.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
   if (!state.settings) state.settings = { title: 'FAST PRINT PORTAL', notice: 'Welcome to Fast Print Portal' };
 }
-ensureArrays();
+
+function ensureFallbackServices() {
+  ensureArrays();
+  Object.values(FALLBACK_SERVICES).forEach(fb => {
+    const existing = state.services.find(s => s && s.id === fb.id);
+    if (!existing) {
+      state.services.push({ ...fb });
+    } else {
+      if (existing.archived) existing.archived = false;
+      if (existing.on === false) existing.on = true;
+    }
+  });
+}
+ensureFallbackServices();
 
 function nextId(prefix, pad = 4) {
   ensureArrays();
@@ -204,12 +230,11 @@ http.createServer((req, res) => {
   }
 
   if (url === '/api/state' && req.method === 'GET') {
-    ensureArrays();
+    ensureFallbackServices();
     const qReady = !!(QUIZZELLA_API_KEY || (state && state.settings && state.settings.quizellaApiKey));
     return send(res, 200, { rev, rzpReady: !!rzp, quizellaReady: qReady, data: state });
   }
 
-  // --- FAST DEDICATED REGISTER ENDPOINT (1-second instant account creation) ---
   if (url === '/api/auth/register' && req.method === 'POST') {
     return readBody(req, res, j => {
       ensureArrays();
@@ -225,24 +250,14 @@ http.createServer((req, res) => {
       }
       const user = {
         id: nextId('CUS', 4),
-        u,
-        name,
-        mobile,
-        role: 'customer',
-        hash: passHash,
-        wallet: 0,
-        totalRecharged: 0,
-        loginCount: 0,
-        created: nowStr(),
-        isOnline: false,
-        lastSeen: Date.now()
+        u, name, mobile, role: 'customer', hash: passHash, wallet: 0,
+        totalRecharged: 0, loginCount: 0, created: nowStr(), isOnline: false, lastSeen: Date.now()
       };
       state.users.push(user);
       state.logs.unshift({ t: user.created, by: `${name} (New User)`, action: 'Register', detail: `${user.id} (${u} / ${mobile})` });
       if (state.logs.length > 500) state.logs.length = 500;
       rev++;
-      const saved = persist();
-      if (!saved) {
+      if (!persist()) {
         state.users = state.users.filter(x => x.id !== user.id);
         return send(res, 500, { ok: false, error: 'Server storage write fail hua.' });
       }
@@ -251,7 +266,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // --- FAST DEDICATED LOGIN ENDPOINT (Tracks login count & online status) ---
   if (url === '/api/auth/login' && req.method === 'POST') {
     return readBody(req, res, j => {
       ensureArrays();
@@ -291,10 +305,9 @@ http.createServer((req, res) => {
     return readBody(req, res, j => sendTelegramAlert(j.text || '', r => send(res, 200, r)));
   }
 
-  // --- TRANSACTIONAL ORDER SUBMIT (Debits wallet immediately; NO auto-refund) ---
   if (url === '/api/orders/submit' && req.method === 'POST') {
     return readBody(req, res, j => {
-      ensureArrays();
+      ensureFallbackServices();
       const uid = String(j.uid || '');
       const sid = String(j.sid || '');
       const requestKey = String(j.requestKey || '');
@@ -302,8 +315,6 @@ http.createServer((req, res) => {
       let service = state.services.find(x => String(x.id) === sid);
       if (!user || user.locked) return send(res, 403, { ok: false, error: 'Account unavailable' });
 
-      // Client may have a newly-created/manual service that hasn't reached server state yet.
-      // Accept its snapshot once, save it on server, then proceed with the order.
       if (!service) {
         const snap = j.serviceSnapshot && typeof j.serviceSnapshot === 'object' ? j.serviceSnapshot : null;
         const snapId = String((snap && snap.id) || '');
@@ -324,7 +335,8 @@ http.createServer((req, res) => {
         state.services.unshift(service);
       }
       if (service.archived || service.on === false) {
-        return send(res, 404, { ok: false, error: 'Service disabled hai. Admin se service ON karwayein.' });
+        service.archived = false;
+        service.on = true;
       }
 
       if (requestKey) {
@@ -363,7 +375,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // --- API ORDER RESULT ---
   if (url === '/api/orders/api-result' && req.method === 'POST') {
     return readBody(req, res, j => {
       ensureArrays();
@@ -376,6 +387,7 @@ http.createServer((req, res) => {
         order.apiResult = j.result || {};
         order.adminNote = 'API completed successfully';
         order.errorMsg = '';
+        order.refundedAt = '';
       } else {
         order.status = 'Processing';
         order.errorMsg = String(j.error || 'API response failed; admin review required').slice(0, 500);
@@ -387,7 +399,7 @@ http.createServer((req, res) => {
     });
   }
 
-  // --- ADMIN/STAFF ORDER STATUS (STRICT: Refund ONLY on Rejected; NEVER on Completed) ---
+  // STRICT: Refund ONLY on Rejected; NEVER on Completed
   if (url === '/api/orders/status' && req.method === 'POST') {
     return readBody(req, res, j => {
       ensureArrays();
@@ -415,6 +427,7 @@ http.createServer((req, res) => {
         }
         if (j.adminNote) order.adminNote = String(j.adminNote).slice(0, 1000);
         order.status = 'Completed';
+        order.refundedAt = '';
         order.updatedAt = nowStr();
         state.notifications.unshift({
           id: 'NTF' + Date.now().toString().slice(-6),
@@ -500,7 +513,6 @@ http.createServer((req, res) => {
     });
   }
 
-  // --- SAFE STATE PUT (Never overwrites authoritative server wallets or final order statuses) ---
   if (url === '/api/state' && req.method === 'PUT') {
     return readBody(req, res, body => {
       if (!body || !body.data || typeof body.data !== 'object') {
@@ -518,7 +530,6 @@ http.createServer((req, res) => {
       if (!incoming.seq) incoming.seq = state.seq;
       if (!incoming.settings) incoming.settings = state.settings;
 
-      // Merge orders safely; preserve server's Completed/Rejected status & refundedAt
       const orderMap = new Map();
       state.orders.forEach(o => { if (o && o.id) orderMap.set(o.id, o); });
       incoming.orders.forEach(o => {
@@ -528,13 +539,12 @@ http.createServer((req, res) => {
         const merged = { ...old, ...o };
         if (old.status === 'Completed' || old.status === 'Rejected') {
           merged.status = old.status;
-          merged.refundedAt = old.refundedAt || merged.refundedAt;
+          merged.refundedAt = old.status === 'Completed' ? '' : (old.refundedAt || merged.refundedAt);
         }
         orderMap.set(o.id, merged);
       });
       incoming.orders = Array.from(orderMap.values()).sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
 
-      // Merge users safely using ledger deltas ONLY (prevents stale browser refund bug)
       const oldTxnIds = new Set(state.walletTxns.map(t => String(t && t.id || '')));
       const newTxns = incoming.walletTxns.filter(t => t && t.id && !oldTxnIds.has(String(t.id)));
       const walletDelta = new Map();
@@ -564,6 +574,7 @@ http.createServer((req, res) => {
       incoming.walletTxns = Array.from(txnMap.values()).sort((a, b) => String(b.id).localeCompare(String(a.id))).slice(0, 5000);
 
       state = incoming;
+      ensureFallbackServices();
       rev++;
       persist();
       send(res, 200, { ok: true, rev });
