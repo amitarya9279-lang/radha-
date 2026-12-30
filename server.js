@@ -299,9 +299,33 @@ http.createServer((req, res) => {
       const sid = String(j.sid || '');
       const requestKey = String(j.requestKey || '');
       const user = state.users.find(x => x.id === uid);
-      const service = state.services.find(x => x.id === sid);
+      let service = state.services.find(x => String(x.id) === sid);
       if (!user || user.locked) return send(res, 403, { ok: false, error: 'Account unavailable' });
-      if (!service || service.archived || service.on === false) return send(res, 404, { ok: false, error: 'Service unavailable' });
+
+      // Client may have a newly-created/manual service that hasn't reached server state yet.
+      // Accept its snapshot once, save it on server, then proceed with the order.
+      if (!service) {
+        const snap = j.serviceSnapshot && typeof j.serviceSnapshot === 'object' ? j.serviceSnapshot : null;
+        const snapId = String((snap && snap.id) || '');
+        const snapName = String((snap && snap.name) || '').trim();
+        if (!snap || snapId !== sid || !snapName) {
+          return send(res, 404, { ok: false, error: 'Service server par nahi mili. Admin panel se service save/sync karein.' });
+        }
+        service = {
+          ...snap,
+          id: sid,
+          name: snapName,
+          price: Math.max(0, Number(snap.price || 0)),
+          discount: Math.max(0, Number(snap.discount || 0)),
+          fields: Array.isArray(snap.fields) ? snap.fields : [],
+          on: true,
+          archived: false
+        };
+        state.services.unshift(service);
+      }
+      if (service.archived || service.on === false) {
+        return send(res, 404, { ok: false, error: 'Service disabled hai. Admin se service ON karwayein.' });
+      }
 
       if (requestKey) {
         const prior = state.orders.find(x => x.requestKey === requestKey);
@@ -328,7 +352,13 @@ http.createServer((req, res) => {
         reason: `Order #${id} (${service.name})`, t: ts
       });
       if (state.walletTxns.length > 5000) state.walletTxns.length = 5000;
-      rev++; persist();
+      rev++;
+      if (!persist()) {
+        state.orders = state.orders.filter(x => x.id !== id);
+        state.walletTxns = state.walletTxns.filter(x => !String(x.reason || '').includes(`Order #${id} (`));
+        user.wallet = Number(user.wallet || 0) + price;
+        return send(res, 500, { ok: false, error: 'Order server storage mein save nahi hua. Dobara try karein.' });
+      }
       send(res, 201, { ok: true, order, wallet: user.wallet, rev });
     });
   }
