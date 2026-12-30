@@ -766,7 +766,8 @@ let D = {
 };
 
 let me = null, view = 'dash', activeTab = 'in', activeHub = 'all', hubOpen = true, rzpReady = false, quizellaReady = false;
-let secretModal = false, selectedService = null, adminTab = 'dashboard', orderFilter = 'All', lastSubmitMsg = '', lastSubmitErr = '', isSubmitting = false;
+let secretModal = false, selectedService = null, adminTab = 'dashboard', orderFilter = 'All', adminOrderSearch = '', adminUserSearch = '';
+let lastSubmitMsg = '', lastSubmitErr = '', isSubmitting = false, isAuthBusy = false;
 let cap = {};
 const newCap = () => { cap = { a: 1 + Math.floor(Math.random() * 9), b: 1 + Math.floor(Math.random() * 9) }; };
 newCap();
@@ -776,24 +777,49 @@ const toast = m => { const t = $('#toast'); if (!t) return; t.textContent = m; t
 const finalPrice = s => Math.max(0, Number(s.price || 0) - Number(s.discount || 0));
 const nextId = (prefix, pad = 4) => { const n = (D.seq[prefix] || 1); D.seq[prefix] = n + 1; return prefix + String(n).padStart(pad, '0'); };
 
+// --- SESSION LOCK: Kabhi khud se login ya logout nahi hoga ---
 function persistMeSession(userObj) {
+  if (!userObj || !userObj.id) return;
   me = userObj;
   userObj.lastSeen = Date.now();
   userObj.isOnline = true;
   try {
-    sessionStorage.setItem('pp_me', me.id);
-    localStorage.setItem('pp_me', me.id);
-    localStorage.setItem('pp_me_persist', me.id);
+    sessionStorage.setItem('pp_me_lock', userObj.id);
+    localStorage.setItem('pp_me_lock', userObj.id);
+    localStorage.setItem('pp_me', userObj.id);
   } catch (e) {}
+}
+
+function getLockedSessionId() {
+  try {
+    return sessionStorage.getItem('pp_me_lock') || localStorage.getItem('pp_me_lock') || localStorage.getItem('pp_me') || '';
+  } catch (e) { return ''; }
 }
 
 function clearMeSession() {
   me = null;
   try {
+    sessionStorage.removeItem('pp_me_lock');
     sessionStorage.removeItem('pp_me');
+    localStorage.removeItem('pp_me_lock');
     localStorage.removeItem('pp_me');
     localStorage.removeItem('pp_me_persist');
   } catch (e) {}
+}
+
+function showSuccessPopup(title, message, btnText = 'Ab Login Karein →', onCloseFn = null) {
+  const sm = $('#searchModal');
+  if (!sm) return;
+  window.__ppPopupCb = onCloseFn;
+  sm.innerHTML = `
+  <div class="overlay" style="background:rgba(6,24,58,0.65);backdrop-filter:blur(3px);z-index:9999">
+    <div class="modal-box" style="max-width:410px;text-align:center;border-radius:20px;padding:26px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);animation:ppPop .22s ease">
+      <div style="width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;display:grid;place-items:center;font-size:32px;box-shadow:0 8px 20px rgba(22,163,74,0.35)">✓</div>
+      <h3 style="margin:0 0 8px;color:#0f2952;font-size:19px">${esc(title)}</h3>
+      <p style="margin:0 0 18px;color:#475569;font-size:13.5px;line-height:1.5">${esc(message)}</p>
+      <button class="btn g" style="width:100%;padding:12px;font-size:14px;border-radius:12px;font-weight:700" onclick="$('#searchModal').innerHTML='';if(typeof window.__ppPopupCb==='function'){const cb=window.__ppPopupCb;window.__ppPopupCb=null;cb();}">${esc(btnText)}</button>
+    </div>
+  </div>`;
 }
 
 function applyTheme() { document.documentElement.classList.toggle('dark', localStorage.getItem('pp_theme') === 'dark'); }
@@ -818,6 +844,7 @@ function ensureSeedServices() {
   });
 }
 
+// adoptState kabhi bhi active `me` ko null nahi karega (no auto-logout)
 function adoptState(data, r) {
   D = data; D.rev = r;
   if (!Array.isArray(D.users)) D.users = [];
@@ -828,8 +855,7 @@ function adoptState(data, r) {
   if (!D.seq) D.seq = { CUS: 1, STF: 1, SRV: 1, ORD: 1, PAY: 1, TKT: 1, PTC: 1 };
   ensureSeedServices();
 
-  const savedId = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me') || localStorage.getItem('pp_me_persist');
-  const targetId = (me && me.id) || savedId;
+  const targetId = (me && me.id) || getLockedSessionId();
   if (targetId) {
     const found = D.users.find(u => u.id === targetId);
     if (found) me = found;
@@ -857,7 +883,6 @@ async function syncRemote(push = false) {
       }, 15000);
       let j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        // Conflict hone par server se latest rev + users/orders merge karke retry
         const freshRes = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 8000);
         const fresh = await freshRes.json().catch(() => ({}));
         if (fresh && fresh.rev) {
@@ -897,9 +922,14 @@ function installBrightBluePortalTheme() {
   const style = document.createElement('style');
   style.id = 'fp-bright-blue-theme';
   style.textContent = `
+    @keyframes ppPop { from { transform:scale(.9); opacity:0; } to { transform:scale(1); opacity:1; } }
+    @keyframes ppSpin { to { transform:rotate(360deg); } }
     :root { color-scheme: light; --fp-blue:#0968df; --fp-navy:#082b67; --fp-bg:#f2f7ff; --fp-line:#c8d9f2; }
     html, body { background:#f2f7ff !important; color:#10244a !important; }
     body { font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif; }
+    button:active:not(:disabled) { transform:scale(0.97) !important; transition:transform .08s ease !important; }
+    button:disabled { opacity:.72; cursor:wait !important; }
+    .pp-spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:ppSpin .65s linear infinite; vertical-align:middle; margin-right:6px; }
     .pp-topbar { background:linear-gradient(105deg,#062b69,#0755bd 72%,#0877ec) !important; color:#fff !important; box-shadow:0 5px 18px #0b3d8524 !important; }
     .pp-brand-txt b,.pp-brand-txt small,.pp-top-actions,.pp-top-btn,.pp-user-pill { color:#fff !important; }
     .main-layout { background:#f2f7ff !important; gap:12px !important; }
@@ -915,7 +945,7 @@ function installBrightBluePortalTheme() {
     .sec-hdr.orders { background:linear-gradient(90deg,#078a51,#16ad67) !important; color:#fff !important; }
     .api-body-wrap { background:#f4f8ff !important; padding:10px !important; }
     .api-grid-v2,.manual-grid-v2 { gap:10px !important; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)) !important; }
-    .api-card-v2,.manual-card-v2 { min-height:116px !important; padding:12px !important; background:linear-gradient(150deg,#fff,#edf4ff) !important; border:1.5px solid #bfd3f0 !important; border-radius:15px !important; box-shadow:0 5px 12px #0b3e7718, inset 0 1px 0 #fff !important; transition:transform .18s ease,box-shadow .18s ease !important; }
+    .api-card-v2,.manual-card-v2 { min-height:116px !important; padding:12px !important; background:linear-gradient(150deg,#fff,#edf4ff) !important; border:1.5px solid #bfd3f0 !important; border-radius:15px !important; box-shadow:0 5px 12px #0b3e7718, inset 0 1px 0 #fff !important; transition:transform .16s ease,box-shadow .16s ease !important; }
     .api-card-v2:hover,.manual-card-v2:hover { transform:translateY(-3px) !important; box-shadow:0 9px 20px #0b3e7724 !important; border-color:#5b9de9 !important; }
     .svc-row-v2 { gap:10px !important; align-items:center !important; }
     .svc-ico-v2 { width:54px !important; height:54px !important; min-width:54px !important; border-radius:15px !important; background:linear-gradient(145deg,#fff,#dcecff) !important; border:1px solid #c4d9f5 !important; box-shadow:0 4px 9px #154d8b22,inset 0 1px 0 #fff !important; display:grid !important; place-items:center !important; }
@@ -932,25 +962,40 @@ function installBrightBluePortalTheme() {
     .api-promo-side { border-radius:16px !important; box-shadow:0 6px 16px #0646a533 !important; }
     .tw table { background:#fff !important; }
     .tw th { background:#123d7a !important; color:#fff !important; }
-    .tw td { color:#172b4d !important; border-color:#d9e5f5 !important; }
+    .tw td { color:#172b4d !important; border-color:#d9e5f5 !important; vertical-align:top !important; }
     .card,.modal-box { background:#fff !important; border-color:#d4e1f2 !important; color:#172b4d !important; }
+    /* Smart Admin Data Pills */
+    .adm-data-grid { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+    .adm-kv { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:2px 6px; font-size:11px; color:#0f172a; line-height:1.3; }
+    .adm-kv b { color:#0369a1; }
+    .adm-toolbar { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; }
+    .adm-search { max-width:280px; padding:7px 11px !important; border-radius:9px !important; border:1px solid #cbd5e1 !important; font-size:12.5px !important; margin:0 !important; }
     @media (max-width:900px) { .api-grid-v2,.manual-grid-v2 { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)) !important; } .svc-ico-v2 { width:48px !important;height:48px !important;min-width:48px !important; } }
   `;
   document.head.appendChild(style);
 }
 
-// Background sync only (no forced render while typing or on login page)
+// Smart Background Sync: SIRF rev check karega, forced render() band hai taaki lag na ho
+let __lastKnownRev = 0;
 function startSafeBackgroundPoll() {
   if (window.__ppSafePoll) clearInterval(window.__ppSafePoll);
   window.__ppSafePoll = setInterval(async () => {
-    if (!me || isSubmitting) return;
-    await syncRemote(false);
-    // Sirf admin orders/users view me aur jab koi input focused na ho tabhi refresh karein
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    if (me && (['admin', 'staff', 'distributor', 'operator'].includes(me.role)) && !isSubmitting && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
-      render();
-    }
-  }, 4000);
+    if (!me || isSubmitting || isAuthBusy) return;
+    try {
+      const rr = await fetchWithTimeout('/api/rev', { cache: 'no-store' }, 5000);
+      const rj = await rr.json().catch(() => null);
+      if (!rj || !rj.rev || rj.rev === __lastKnownRev) return;
+      __lastKnownRev = rj.rev;
+      await syncRemote(false);
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      const modalOpen = ($('#searchModal') && $('#searchModal').innerHTML.trim().length > 0);
+      if (!modalOpen && !isSubmitting && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+        if (['admin', 'staff', 'distributor', 'operator'].includes(me.role) && view === 'dash') {
+          render();
+        }
+      }
+    } catch (e) {}
+  }, 5000);
 }
 
 async function init() {
@@ -962,12 +1007,15 @@ async function init() {
     }
   } catch (e) {}
   ensureSeedServices();
-  const sid = sessionStorage.getItem('pp_me') || localStorage.getItem('pp_me') || localStorage.getItem('pp_me_persist');
-  if (sid) me = D.users.find(u => u.id === sid) || null;
+  const sid = getLockedSessionId();
+  if (sid) {
+    me = D.users.find(u => u.id === sid) || null;
+  } else {
+    me = null;
+  }
   render();
   await syncRemote(false);
-  // Publish the local seed-service catalog once so transactional order submission can validate service IDs.
-  await syncRemote(true);
+  __lastKnownRev = D.rev || 0;
   if (sid) {
     const found = D.users.find(u => u.id === sid);
     if (found) me = found;
@@ -1048,21 +1096,21 @@ function authView() {
         <div class="login-right-v4">
           <div class="login-warn-v4">⚠️ Zaroori Soochna: Order Pending rahega; Admin ke Reject karne par hi refund hoga.</div>
           <div class="login-tabs-v4">
-            <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">+ Login</button>
-            <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">+ Naya Account</button>
+            <button class="${activeTab === 'in' ? 'on' : ''}" onclick="activeTab='in';render()">🔑 Login</button>
+            <button class="${activeTab === 'up' ? 'on' : ''}" onclick="activeTab='up';render()">✨ Naya Account</button>
           </div>
           ${activeTab === 'in' ? `
             <label>Mobile / Username</label>
-            <input id="u_name" placeholder="9279871975">
+            <input id="u_name" placeholder="9279871975" autocomplete="username">
             <label>Password</label>
-            <input id="u_pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')custLogin()">
-            <button class="login-submit-v4" onclick="custLogin()">➔ Login Karein</button>
+            <input id="u_pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')custLogin()">
+            <button id="login_submit_btn" class="login-submit-v4" onclick="custLogin()">➔ Login Karein</button>
           ` : `
-            <label>Full Name</label><input id="reg_n" placeholder="Poora Naam">
-            <label>Mobile</label><input id="reg_m" placeholder="10-digit mobile">
-            <label>Username</label><input id="reg_u" placeholder="Username">
-            <label>Password (min 8)</label><input id="reg_p" type="password" placeholder="Password">
-            <button id="reg_submit_btn" class="login-submit-v4" style="background:linear-gradient(135deg,#16a34a,#15803d)" onclick="custReg()">+ Naya Account Banayein</button>
+            <label>Full Name *</label><input id="reg_n" placeholder="Poora Naam">
+            <label>Mobile Number *</label><input id="reg_m" type="tel" maxlength="10" placeholder="10-digit mobile">
+            <label>Username *</label><input id="reg_u" placeholder="Apna Username banayein" autocomplete="off">
+            <label>Password (min 6 char) *</label><input id="reg_p" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')custReg()">
+            <button id="reg_submit_btn" class="login-submit-v4" style="background:linear-gradient(135deg,#16a34a,#15803d)" onclick="custReg()">✅ Naya Account Banayein</button>
           `}
           <div class="login-gateway-v4">
             <a onclick="secretModal=true;render()" style="color:#93c5fd">⚡ System Gateway</a>
@@ -1076,81 +1124,117 @@ function authView() {
 
 function secretDeskView() {
   if (!secretModal) return '';
-  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option><option value="distributor">Distributor Login</option><option value="operator">Operator Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
+  return `<div class="overlay" onclick="if(event.target===this){secretModal=false;render()}"><div class="modal-box" style="max-width:400px"><h3 style="text-align:center;margin-bottom:10px">🔐 Master Terminal</h3><label>PANEL TYPE</label><select id="sec_role"><option value="auto">Auto (Admin / Staff)</option><option value="admin">Admin Login</option><option value="staff">Staff Login</option><option value="distributor">Distributor Login</option><option value="operator">Operator Login</option></select><label>USERNAME</label><input id="sec_u" value="admin"><label>PASSWORD</label><input id="sec_p" type="password" onkeydown="if(event.key==='Enter')secretLogin()"><button id="sec_login_btn" class="btn" style="width:100%;margin-top:12px" onclick="secretLogin()">Login</button></div></div>`;
 }
 
 async function custLogin() {
+  if (isAuthBusy) return;
   const u = ($('#u_name').value || '').trim();
   const raw = ($('#u_pass').value || '');
   if (!u || !raw) return toast('Username/Mobile aur Password dalein');
-  const h = await hash(raw);
-
-  await syncRemote(false);
-  const user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
-  if (!user) return toast('Galat login details');
-  if (user.locked) return toast('Aapka account block hai. Admin se sampark karein.');
-
-  persistMeSession(user);
-  view = 'dash';
-  render();
-  syncRemote(true);
+  isAuthBusy = true;
+  const btn = $('#login_submit_btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="pp-spinner"></span>Login ho raha hai...'; }
+  try {
+    const h = await hash(raw);
+    let user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+    if (!user) {
+      await syncRemote(false);
+      user = D.users.find(x => x.role === 'customer' && (x.u === u || x.mobile === u) && x.hash === h);
+    }
+    if (!user) return toast('Galat login details. Dubara check karein.');
+    if (user.locked) return toast('Aapka account block hai. Admin se sampark karein.');
+    persistMeSession(user);
+    view = 'dash';
+    render();
+    toast(`Swagat hai, ${user.name}!`);
+    syncRemote(true);
+  } finally {
+    isAuthBusy = false;
+    if (btn && $('#login_submit_btn')) { btn.disabled = false; btn.innerHTML = '➔ Login Karein'; }
+  }
 }
 
 async function custReg() {
+  if (isAuthBusy) return;
   const n = ($('#reg_n').value || '').trim();
   const m = ($('#reg_m').value || '').trim();
   const u = ($('#reg_u').value || '').trim();
   const p = ($('#reg_p').value || '');
-  if (!n || !m || !u || p.length < 8) return toast('Sabhi field sahi se bharein (min 8 char password)');
+  if (!n || !m || !u) return toast('Naam, Mobile aur Username zaroori hai');
+  if (p.length < 6) return toast('Password kam se kam 6 character ka rakhein');
 
+  isAuthBusy = true;
   const btn = $('#reg_submit_btn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Creating...'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="pp-spinner"></span>Account ban raha hai...'; }
 
-  await syncRemote(false);
-  if (D.users.some(x => x.u === u || (m && x.mobile === m))) {
-    if (btn) { btn.disabled = false; btn.textContent = '+ Naya Account Banayein'; }
-    return toast('Yeh Username ya Mobile pehle se registered hai');
-  }
-  const nc = {
-    id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer',
-    hash: await hash(p), wallet: 0, created: now(), isOnline: false, lastSeen: Date.now()
-  };
-  D.users.push(nc);
-  const ok = await syncRemote(true);
-  if (!ok) {
-    if (btn) { btn.disabled = false; btn.textContent = '+ Naya Account Banayein'; }
-    return toast('Server save fail hua — dubara try karein');
-  }
+  try {
+    if (D.users.some(x => x.u === u || (m && x.mobile === m))) {
+      return toast('Yeh Username ya Mobile pehle se registered hai');
+    }
+    const nc = {
+      id: nextId('CUS', 4), u, name: n, mobile: m, role: 'customer',
+      hash: await hash(p), wallet: 0, created: now(), isOnline: false, lastSeen: Date.now()
+    };
+    D.users.push(nc);
+    const ok = await syncRemote(true);
+    if (!ok) {
+      D.users = D.users.filter(x => x.id !== nc.id);
+      return toast('Server save fail hua — dubara try karein');
+    }
 
-  sendTgAlert(`🆕 <b>New Customer Registered</b>\nID: ${nc.id}\nName: ${nc.name}\nUser: ${nc.u}\nMobile: ${nc.mobile}\nWallet: ₹0.00\nTime: ${nc.created}`);
-  activeTab = 'in';
-  toast('Account ban gaya! Ab Login karein');
-  render();
+    sendTgAlert(`🆕 <b>New Customer Registered</b>\nID: ${nc.id}\nName: ${nc.name}\nUser: ${nc.u}\nMobile: ${nc.mobile}\nWallet: ₹0.00\nTime: ${nc.created}`);
+    activeTab = 'in';
+    render();
+    setTimeout(() => {
+      const un = $('#u_name');
+      if (un) un.value = u;
+      showSuccessPopup(
+        'Account Successfully Created!',
+        `Badhai ho ${n}! Aapka account (${u}) ban gaya hai. Ab apna Password daal kar Login kijiye.`,
+        'Ab Login Kijiye →',
+        () => { const pw = $('#u_pass'); if (pw) pw.focus(); }
+      );
+    }, 40);
+  } finally {
+    isAuthBusy = false;
+    if (btn && $('#reg_submit_btn')) { btn.disabled = false; btn.innerHTML = '✅ Naya Account Banayein'; }
+  }
 }
 
 async function secretLogin() {
+  if (isAuthBusy) return;
   const u = ($('#sec_u').value || '').trim();
   const rawPass = $('#sec_p').value || '';
   const roleSel = ($('#sec_role') && $('#sec_role').value) || 'auto';
-  const h = await hash(rawPass);
-  let user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
-  if (!user) {
-    await syncRemote(false);
-    user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
-  }
-  if (!user && !D.users.length && u === 'admin' && rawPass) {
-    user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
-    D.users.push(user);
-  }
-  if (!user) return toast('Galat admin/staff credentials');
-  if (roleSel !== 'auto' && user.role !== roleSel) return toast(`Yeh account ${user.role} ke liye hai`);
+  isAuthBusy = true;
+  const btn = $('#sec_login_btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="pp-spinner"></span>Checking...'; }
+  try {
+    const h = await hash(rawPass);
+    let user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
+    if (!user) {
+      await syncRemote(false);
+      user = D.users.find(x => (['admin', 'staff', 'distributor', 'operator'].includes(x.role)) && x.u === u && x.hash === h);
+    }
+    if (!user && !D.users.length && u === 'admin' && rawPass) {
+      user = { id: 'ADM0001', u: 'admin', name: 'Super Admin', role: 'admin', hash: h, wallet: 0, created: now() };
+      D.users.push(user);
+    }
+    if (!user) return toast('Galat admin/staff credentials');
+    if (roleSel !== 'auto' && user.role !== roleSel) return toast(`Yeh account ${user.role} ke liye hai`);
 
-  persistMeSession(user);
-  secretModal = false;
-  view = 'dash';
-  adminTab = 'orders';
-  render();
-  syncRemote(true);
+    persistMeSession(user);
+    secretModal = false;
+    view = 'dash';
+    adminTab = 'orders';
+    render();
+    toast(`Admin Terminal Open — ${user.name}`);
+    syncRemote(true);
+  } finally {
+    isAuthBusy = false;
+    if (btn && $('#sec_login_btn')) { btn.disabled = false; btn.innerHTML = 'Login'; }
+  }
 }
 
 function logout() {
@@ -1162,6 +1246,7 @@ function logout() {
   clearMeSession();
   newCap();
   render();
+  toast('Aap safely logout ho gaye hain.');
 }
 
 function shell(body) {
@@ -1174,7 +1259,7 @@ function shell(body) {
   <header class="pp-topbar">
     <div class="pp-brand" onclick="view='dash';activeHub='all';render()">
       <div class="pp-brand-ico">🖨️</div>
-      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• ADMIN' : (['staff', 'distributor', 'operator'].includes(me.role) ? '• ' + me.role.toUpperCase() : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
+      <div class="pp-brand-txt"><b>${esc(S.title || 'Print Portal')} ${isAdmin ? '• SMART ADMIN' : (['staff', 'distributor', 'operator'].includes(me.role) ? '• ' + me.role.toUpperCase() : '')}</b><small>${esc(S.sub || 'All Services • One Platform')}</small></div>
     </div>
     <div class="pp-top-actions">
       <button class="pp-top-btn" onclick="openSearchModal()">🔔</button>
@@ -1196,9 +1281,9 @@ function shell(body) {
 
       ${(isAdmin || ['staff', 'distributor', 'operator'].includes(me.role)) ? `
         <div class="sb-hdr">${isAdmin ? 'ADMIN CONTROL' : 'STAFF DESK'}</div>
-        <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending').length})</a>
+        <a class="side-menu-link ${view==='dash'&&adminTab==='orders'?'on':''}" onclick="view='dash';adminTab='orders';render()">📦 Orders Queue (${D.orders.filter(o=>o.status==='Pending'||o.status==='Processing').length})</a>
         ${isAdmin ? `
-          <a class="side-menu-link ${view==='dash'&&adminTab==='api_svc'?'on':''}" onclick="view='dash';adminTab='api_svc';render()">⚡ Add API & Manual Service</a>
+          <a class="side-menu-link ${view==='dash'&&adminTab==='api_svc'?'on':''}" onclick="view='dash';adminTab='api_svc';render()">⚡ API & Manual Services</a>
           <a class="side-menu-link ${view==='dash'&&adminTab==='users'?'on':''}" onclick="view='dash';adminTab='users';render()">👥 Users & Staff (${D.users.length})</a>
           <a class="side-menu-link ${view==='dash'&&adminTab==='web_settings'?'on':''}" onclick="view='dash';adminTab='web_settings';render()">⚙️ Portal Settings</a>
           <div class="sb-hdr">PREVIEW</div>
@@ -1260,33 +1345,34 @@ function adminPanelView() {
 
   const tabs = [
     ['dashboard', '1. Dashboard'],
-    ['api_svc', `2. API Services (${apiServices.length})`],
-    ['manual_svc', `3. Manual Services (${manualServices.length})`],
-    ['orders', `4. Orders (${orders.length})`],
+    ['orders', `2. Orders Queue (${pendingOrds.length})`],
+    ['api_svc', `3. API Services (${apiServices.length})`],
+    ['manual_svc', `4. Manual Services (${manualServices.length})`],
     ['users', `5. Users (${users.length})`],
     ['wallet', '6. Wallet'],
     ['payments', `7. Payments (${pays.filter(p=>p.status==='Pending').length})`],
     ['complaints', `8. Complaints (${complaints.filter(c=>c.status==='Open').length})`],
-    ['web_settings', '9. Website Settings'],
-    ['admin_settings', '10. Admin Settings'],
+    ['web_settings', '9. Settings'],
+    ['admin_settings', '10. Admin Profile'],
     ['reports', '11. Reports'],
     ['backup', '12. Backup & Logs']
   ];
 
   return `
-  <div class="admin-notif-bar">
-    <span>🔔 User Notifications Queue: <b>${unreadNotifs}</b> unread · API Status: <b>${quizellaReady ? 'ONLINE' : 'ENV CHECK'}</b></span>
+  <div class="admin-notif-bar" style="background:linear-gradient(90deg,#082b67,#0b5ed7);color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:12px">
+    <span>🎛️ <b>SMART PRINT PORTAL CONTROL</b> · API: <b style="color:#86efac">${quizellaReady ? 'ONLINE' : 'CHECK ENV'}</b> · Pending: <b style="color:#fde047">${pendingOrds.length}</b> · Alerts: <b>${unreadNotifs}</b></span>
     <span style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn s g" onclick="adminTestTelegram()">✈ Test Telegram Alert</button>
-      <button class="btn s" onclick="adminSendNotification()">✉ Send User Notification</button>
+      <button class="btn s g" onclick="syncRemote(false).then(()=>{render();toast('Data Refreshed!')})">🔄 Live Refresh</button>
+      <button class="btn s o" onclick="adminTestTelegram()">✈ Test Telegram</button>
+      <button class="btn s" style="background:#fff;color:#082b67" onclick="adminSendNotification()">✉ Notify User</button>
     </span>
   </div>
 
   <div class="stat-grid-4">
     <div class="stat-card-v2 blue"><div class="stat-ico-circle">👥</div><div><small>Total Users</small><b>${users.length}</b></div></div>
     <div class="stat-card-v2 green"><div class="stat-ico-circle">📦</div><div><small>Total Orders</small><b>${orders.length}</b></div></div>
-    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Revenue</small><b>${rupee(totalRev)}</b></div></div>
-    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending Orders</small><b>${pendingOrds.length}</b></div></div>
+    <div class="stat-card-v2 emerald"><div class="stat-ico-circle">💰</div><div><small>Completed Revenue</small><b>${rupee(totalRev)}</b></div></div>
+    <div class="stat-card-v2 orange"><div class="stat-ico-circle">⏳</div><div><small>Pending / Processing</small><b>${pendingOrds.length}</b></div></div>
   </div>
 
   <div class="admin-tabs">
@@ -1401,7 +1487,6 @@ function adminManualServicesTab(manualServices) {
 }
 
 async function adminToggleServiceOn(id) {
-  await syncRemote(false);
   const s = D.services.find(x => x.id === id);
   if (!s) return;
   s.on = s.on === false ? true : false;
@@ -1498,36 +1583,78 @@ let activeOrderModalId = null;
 
 function adminOrdersTab() {
   const filters = ['All', 'Pending', 'Processing', 'Completed', 'Rejected'];
-  const list = (D.orders || []).filter(o => orderFilter === 'All' || o.status === orderFilter);
+  const q = (adminOrderSearch || '').toLowerCase().trim();
+  const list = (D.orders || []).filter(o => {
+    if (orderFilter !== 'All' && o.status !== orderFilter) return false;
+    if (!q) return true;
+    const fdStr = Object.values(o.formData || {}).filter(v => typeof v === 'string' && !v.startsWith('data:')).join(' ').toLowerCase();
+    return String(o.id || '').toLowerCase().includes(q)
+      || String(o.uname || '').toLowerCase().includes(q)
+      || String(o.sname || '').toLowerCase().includes(q)
+      || fdStr.includes(q);
+  });
+
   return `
   <div class="sec-panel">
-    <div class="sec-hdr orders"><span>📦 Orders Management (${list.length})</span></div>
-    <div style="padding:10px;display:flex;gap:6px;flex-wrap:wrap">
-      ${filters.map(f => `<button class="admin-tab-btn ${orderFilter===f?'on':''}" onclick="orderFilter='${f}';render()">${f}</button>`).join('')}
+    <div class="sec-hdr orders"><span>📦 Smart Orders Management (${list.length})</span><small>1-Click Success / Reject · No Auto-Refund on Complete</small></div>
+    <div class="adm-toolbar">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${filters.map(f => `<button class="admin-tab-btn ${orderFilter===f?'on':''}" onclick="orderFilter='${f}';render()">${f}</button>`).join('')}
+      </div>
+      <input class="adm-search" placeholder="🔍 Search ID, User, Service, Data..." value="${esc(adminOrderSearch)}" oninput="adminOrderSearch=this.value;render()">
     </div>
     <div class="tw"><table>
-      <tr><th>ID</th><th>User</th><th>Service</th><th>Customer Data</th><th>Price</th><th>Status</th><th>Note / Proof</th><th>Action</th></tr>
+      <tr><th>ID / Time</th><th>User</th><th>Service</th><th>Customer Full Data</th><th>Price</th><th>Status</th><th>1-Click Action</th></tr>
       ${list.map(o => {
         const fd = o.formData || {};
-        const pairs = Object.entries(fd).filter(([k,v]) => typeof v === 'string' && !v.startsWith('data:')).slice(0,2);
-        const summary = pairs.map(([k,v]) => `${k}: ${v}`).join(' · ') || o.id;
+        const dataPills = Object.entries(fd).map(([k, v]) => {
+          const isImg = typeof v === 'string' && v.startsWith('data:image');
+          if (isImg) return `<span class="adm-kv"><b>${esc(k)}:</b> 📎 Photo</span>`;
+          return `<span class="adm-kv"><b>${esc(k)}:</b> ${esc(String(v).slice(0, 40))}</span>`;
+        }).join('');
+        const isFinal = o.status === 'Completed' || o.status === 'Rejected';
         return `<tr>
-          <td><b>#${esc(o.id)}</b></td>
-          <td>${esc(o.uname)}</td>
-          <td><b>${esc(o.sname)}</b><br><small style="color:var(--mut)">${o.isApi?'⚡ API':'🛠️ Manual'}</small></td>
-          <td style="max-width:220px"><small>${esc(summary.slice(0,70))}</small><br><button class="btn s dark" onclick="openOrderActionModal('${o.id}','view')">👁️ Data</button></td>
-          <td>${rupee(o.price)}</td>
-          <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
-          <td><small style="color:${o.status==='Rejected'?'#dc2626':'#16a34a'}">${esc(o.rejectReason || o.errorMsg || (o.resultImage ? '📎 File Attached' : '-'))}</small></td>
+          <td style="white-space:nowrap"><b>#${esc(o.id)}</b><br><small style="color:var(--mut)">${esc(o.t || '')}</small></td>
+          <td><b>${esc(o.uname)}</b></td>
+          <td><b>${esc(o.sname)}</b><br><small style="color:${o.isApi?'#2563eb':'#7c3aed'};font-weight:700">${o.isApi?'⚡ API':'🛠️ Manual'}</small></td>
+          <td style="max-width:300px">
+            <div class="adm-data-grid">${dataPills || '<small style="color:var(--mut)">No data</small>'}</div>
+            <button class="btn s dark" style="margin-top:5px" onclick="openOrderActionModal('${o.id}','view')">👁️ Full View / Photo</button>
+          </td>
+          <td><b>${rupee(o.price)}</b></td>
+          <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span>${o.rejectReason ? `<br><small style="color:#dc2626">${esc(o.rejectReason)}</small>` : ''}</td>
           <td style="white-space:nowrap">
-            <button class="btn s" onclick="adminOrderStatus('${o.id}','Processing')">Processing</button>
-            <button class="btn s g" onclick="openOrderActionModal('${o.id}','complete')">✓ Success + File</button>
-            <button class="btn s r" onclick="openOrderActionModal('${o.id}','reject')">✕ Reject</button>
+            ${!isFinal ? `
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <button class="btn s g" onclick="quickCompleteOrder('${o.id}')" title="One-Click Complete (No Refund)">✓ Success</button>
+                <button class="btn s" onclick="openOrderActionModal('${o.id}','complete')" title="Complete + File Upload">📎 File</button>
+                <button class="btn s o" onclick="adminOrderStatus('${o.id}','Processing')">⏳</button>
+                <button class="btn s r" onclick="openOrderActionModal('${o.id}','reject')">✕ Reject</button>
+              </div>
+            ` : `<small style="color:var(--mut)">${o.status === 'Completed' ? '✅ Done (No Refund)' : '↩ Refunded'}</small>`}
           </td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" style="text-align:center">No orders</td></tr>'}
+      }).join('') || '<tr><td colspan="7" style="text-align:center;padding:18px">No orders found</td></tr>'}
     </table></div>
   </div>${orderActionModalView()}`;
+}
+
+// One-Click Success (Direct server update, NO wallet refund)
+async function quickCompleteOrder(id) {
+  try {
+    const result = await fetch('/api/orders/status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actorId: me && me.id, orderId: id, status: 'Completed', adminNote: 'Completed by Admin' })
+    });
+    const j = await result.json().catch(() => ({}));
+    if (!result.ok || !j.ok) return toast(j.error || 'Order complete nahi hua');
+    await syncRemote(false);
+    sendTgAlert(`✅ <b>Order #${id} Completed</b>\nBy: ${me.u}\nRefund: NO`);
+    toast(`Order #${id} Completed! (Paisa refund nahi hua)`);
+    render();
+  } catch (e) {
+    toast('Network error while completing order');
+  }
 }
 
 function openOrderActionModal(id, mode) {
@@ -1537,7 +1664,7 @@ function openOrderActionModal(id, mode) {
   if (!o || !sm) return;
   const rows = Object.entries(o.formData || {}).map(([k, v]) => {
     const isImg = typeof v === 'string' && v.startsWith('data:image');
-    return `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(k)}:</b> ${isImg ? `<br><img src="${v}" style="max-width:180px;border-radius:8px;margin-top:4px">` : `<span>${esc(String(v))}</span>`}</div>`;
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--border)"><b>${esc(k)}:</b> ${isImg ? `<br><img src="${v}" style="max-width:220px;border-radius:8px;margin-top:4px">` : `<span>${esc(String(v))}</span>`}</div>`;
   }).join('') || '<p>No form data</p>';
 
   sm.innerHTML = `
@@ -1547,7 +1674,7 @@ function openOrderActionModal(id, mode) {
         <h3>Order #${esc(o.id)} — ${esc(o.sname)}</h3>
         <button class="btn s dark" onclick="activeOrderModalId=null;$('#searchModal').innerHTML=''">✕</button>
       </div>
-      <div style="max-height:240px;overflow-y:auto;margin-bottom:12px">${rows}</div>
+      <div style="max-height:260px;overflow-y:auto;margin-bottom:12px">${rows}</div>
       ${mode === 'complete' ? `
         <label>Success Result Image / PDF Upload (Customer ko milega)</label>
         <input id="ord_res_file" type="file" accept=".jpg,.jpeg,.png,.pdf">
@@ -1555,12 +1682,13 @@ function openOrderActionModal(id, mode) {
         <input id="ord_res_note" placeholder="Document ready / verified">
         <button class="btn g" style="width:100%;margin-top:10px" onclick="saveOrderSuccessWithFile('${esc(o.id)}')">✅ Mark Completed & Send to Customer</button>
       ` : mode === 'reject' ? `
-        <label>Reject Reason (Customer ko dikhega + Auto Refund)</label>
+        <label>Reject Reason (Customer ko dikhega + Wallet Refund)</label>
         <textarea id="ord_rej_reason" placeholder="Jaise: Photo clear nahi hai ya Application No galat hai"></textarea>
         <button class="btn r" style="width:100%;margin-top:10px" onclick="saveOrderRejectReason('${esc(o.id)}')">✕ Reject Order & Refund Wallet</button>
       ` : `
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn s g" onclick="openOrderActionModal('${esc(o.id)}','complete')">✓ Success + File</button>
+          <button class="btn s g" onclick="quickCompleteOrder('${esc(o.id)}');$('#searchModal').innerHTML=''">✓ 1-Click Success</button>
+          <button class="btn s" onclick="openOrderActionModal('${esc(o.id)}','complete')">📎 Success + File</button>
           <button class="btn s r" onclick="openOrderActionModal('${esc(o.id)}','reject')">✕ Reject</button>
         </div>
       `}
@@ -1587,11 +1715,9 @@ async function saveOrderSuccessWithFile(id) {
   const j = await result.json().catch(() => ({}));
   if (!result.ok || !j.ok) return toast(j.error || 'Order update save nahi hua');
   await syncRemote(false);
-  pushUserNotification(id && (D.orders.find(x => x.id === id) || {}).uid, `Order #${id} Completed`, `Aapka order #${id} complete ho gaya hai.`, 'success');
-  await syncRemote(true);
   sendTgAlert(`✅ <b>Order #${id} Completed</b>\nBy: ${me.u}\nFile: ${fileName || 'Not attached'}`);
   if ($('#searchModal')) $('#searchModal').innerHTML = '';
-  toast(`Order #${id} Completed`);
+  toast(`Order #${id} Completed! (No Refund)`);
   render();
 }
 
@@ -1604,9 +1730,6 @@ async function saveOrderRejectReason(id) {
   const j = await result.json().catch(() => ({}));
   if (!result.ok || !j.ok) return toast(j.error || 'Reject save nahi hua');
   await syncRemote(false);
-  const o = D.orders.find(x => x.id === id);
-  if (o) pushUserNotification(o.uid, `Order #${id} Rejected`, `Reason: ${reason} — ₹${o.price} wallet me refund ho gaya.`, 'error');
-  await syncRemote(true);
   recordAuditLog('Order Reject', `#${id}: ${reason}`);
   sendTgAlert(`❌ <b>Order #${id} Rejected & Refunded</b>\nBy: ${me.u}\nReason: ${reason}`);
   if ($('#searchModal')) $('#searchModal').innerHTML = '';
@@ -1631,7 +1754,6 @@ async function adminCreateStaff() {
   const u = ($('#stf_u').value || '').trim();
   const p = ($('#stf_p').value || '');
   if (!name || !u || p.length < 6) return toast('Name, username aur min 6-char password dalein');
-  await syncRemote(false);
   if (D.users.some(x => x.u === u)) return toast('Username pehle se maujood hai');
   const role = ($('#stf_role') && $('#stf_role').value) || 'staff';
   const stf = { id: nextId('STF', 4), u, name, role, hash: await hash(p), wallet: 0, created: now() };
@@ -1645,8 +1767,8 @@ async function adminCreateStaff() {
 async function adminResetUserPass(uid) {
   const u = D.users.find(x => x.id === uid);
   if (!u) return;
-  const np = prompt(`${u.name} (${u.u}) ke liye naya password dalein (min 8 chars):`);
-  if (!np || np.length < 8) return toast('Min 8 character password dalein');
+  const np = prompt(`${u.name} (${u.u}) ke liye naya password dalein (min 6 chars):`);
+  if (!np || np.length < 6) return toast('Min 6 character password dalein');
   u.hash = await hash(np);
   recordAuditLog('Password Reset', `${uid} password updated by admin`);
   toast('Password reset ho gaya!');
@@ -1674,6 +1796,14 @@ async function adminQuickAddWallet(uid) {
 }
 
 function adminUsersTab() {
+  const q = (adminUserSearch || '').toLowerCase().trim();
+  const list = D.users.slice().reverse().filter(u => {
+    if (!q) return true;
+    return String(u.id || '').toLowerCase().includes(q)
+      || String(u.name || '').toLowerCase().includes(q)
+      || String(u.u || '').toLowerCase().includes(q)
+      || String(u.mobile || '').toLowerCase().includes(q);
+  });
   return `
   <div class="card" style="margin-bottom:12px">
     <h3>🧑‍💼 Create Staff ID</h3>
@@ -1685,28 +1815,30 @@ function adminUsersTab() {
     </div>
     <button class="btn g" style="margin-top:10px" onclick="adminCreateStaff()">+ Create Staff Account</button>
   </div>
-  <div class="sec-panel"><div class="sec-hdr api"><span>👥 Customers & Staff Details (${D.users.length})</span></div><div class="tw"><table>
-    <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Role</th><th>Wallet</th><th>Online</th><th>Created</th><th>Status</th><th>Action</th></tr>
-    ${D.users.slice().reverse().map(u => {
-      const online = u.isOnline && (Date.now() - Number(u.lastSeen || 0) < 120000);
-      return `<tr>
-        <td>${esc(u.id)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.u)}</td><td>${esc(u.mobile||'-')}</td><td>${esc(u.role)}</td>
-        <td><b>${rupee(u.wallet)}</b></td>
-        <td><span class="tag ${online?'ON':'OFF'}">${online?'🟢 Online':'⚪ Offline'}</span></td>
-        <td><small>${esc(u.created||'-')}</small></td>
-        <td><span class="tag ${u.locked?'OFF':'ON'}">${u.locked?'Blocked':'Active'}</span></td>
-        <td style="white-space:nowrap">
-          <button class="btn s g" onclick="adminQuickAddWallet('${u.id}')">+₹ Add</button>
-          <button class="btn s o" onclick="adminResetUserPass('${u.id}')">🔑 Reset Pass</button>
-          <button class="btn s ${u.locked?'g':'r'}" onclick="adminToggleUserLock('${u.id}')">${u.locked?'Unblock':'Block'}</button>
-        </td>
-      </tr>`;
-    }).join('')}
-  </table></div></div>`;
+  <div class="sec-panel">
+    <div class="sec-hdr api"><span>👥 Customers & Staff Details (${list.length})</span><input class="adm-search" placeholder="🔍 Search name/mobile/ID..." value="${esc(adminUserSearch)}" oninput="adminUserSearch=this.value;render()"></div>
+    <div class="tw"><table>
+      <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Role</th><th>Wallet</th><th>Online</th><th>Created</th><th>Status</th><th>Action</th></tr>
+      ${list.map(u => {
+        const online = u.isOnline && (Date.now() - Number(u.lastSeen || 0) < 120000);
+        return `<tr>
+          <td>${esc(u.id)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.u)}</td><td>${esc(u.mobile||'-')}</td><td>${esc(u.role)}</td>
+          <td><b>${rupee(u.wallet)}</b></td>
+          <td><span class="tag ${online?'ON':'OFF'}">${online?'🟢 Online':'⚪ Offline'}</span></td>
+          <td><small>${esc(u.created||'-')}</small></td>
+          <td><span class="tag ${u.locked?'OFF':'ON'}">${u.locked?'Blocked':'Active'}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn s g" onclick="adminQuickAddWallet('${u.id}')">+₹ Add</button>
+            <button class="btn s o" onclick="adminResetUserPass('${u.id}')">🔑 Pass</button>
+            <button class="btn s ${u.locked?'g':'r'}" onclick="adminToggleUserLock('${u.id}')">${u.locked?'Unblock':'Block'}</button>
+          </td>
+        </tr>`;
+      }).join('')}
+    </table></div>
+  </div>`;
 }
 
 async function adminToggleUserLock(uid) {
-  await syncRemote(false);
   const u = D.users.find(x => x.id === uid);
   if (!u) return;
   u.locked = !u.locked;
@@ -1740,7 +1872,6 @@ async function adminWalletAdjust(dir) {
   const amt = Math.abs(Number($('#aw_amt').value || 0));
   const reason = ($('#aw_reason').value || '').trim() || (dir > 0 ? 'Admin Credit' : 'Admin Debit');
   if (!key || !amt) return toast('User aur amount dalein');
-  await syncRemote(false);
   const u = D.users.find(x => x.id === key || x.u === key);
   if (!u) return toast('User nahi mila');
   u.wallet = Math.max(0, Number(u.wallet || 0) + dir * amt);
@@ -1764,7 +1895,6 @@ function adminPaymentsTab() {
 }
 
 async function adminVerifyPay(id, ok) {
-  await syncRemote(false);
   const p = (D.pays || []).find(x => x.id === id);
   if (!p || p.status !== 'Pending') return;
   if (ok) {
@@ -1794,7 +1924,6 @@ function adminComplaintsTab() {
 async function adminReplyComplaint(id) {
   const reply = prompt('Reply likhein:');
   if (reply === null) return;
-  await syncRemote(false);
   const c = (D.complaints || []).find(x => x.id === id);
   if (!c) return;
   c.reply = reply;
@@ -1833,7 +1962,6 @@ function adminWebSettingsTab() {
 }
 
 async function adminSaveWebSettings() {
-  await syncRemote(false);
   D.settings.title = ($('#ws_title').value || '').trim() || 'FAST PRINT PORTAL';
   D.settings.logoUrl = ($('#ws_logo').value || '').trim();
   D.settings.waNumber = ($('#ws_wa').value || '').trim();
@@ -1857,20 +1985,19 @@ function adminAdminSettingsTab() {
   return `<div class="card"><h3>🔐 Admin Settings</h3>
     <div class="admin-grid-2">
       <div><label>Admin Name</label><input id="as_name" value="${esc(me.name||'')}"></div>
-      <div><label>New Password (min 8)</label><input id="as_pass" type="password" placeholder="Leave blank to keep current"></div>
+      <div><label>New Password (min 6)</label><input id="as_pass" type="password" placeholder="Leave blank to keep current"></div>
     </div>
     <button class="btn g" style="margin-top:10px" onclick="adminSaveAdminAccount()">💾 Update Admin Profile</button>
   </div>`;
 }
 
 async function adminSaveAdminAccount() {
-  await syncRemote(false);
   const u = D.users.find(x => x.id === me.id);
   if (!u) return;
   u.name = ($('#as_name').value || '').trim() || u.name;
   const np = ($('#as_pass').value || '').trim();
   if (np) {
-    if (np.length < 8) return toast('Password min 8 chars hona chahiye');
+    if (np.length < 6) return toast('Password min 6 chars hona chahiye');
     u.hash = await hash(np);
   }
   me = u;
@@ -1922,7 +2049,6 @@ async function adminSendNotification() {
   if (!uid) return;
   const msg = prompt('Notification message:');
   if (!msg) return;
-  await syncRemote(false);
   pushUserNotification(uid.trim(), 'Admin Notice', msg.trim(), 'info');
   recordAuditLog('Notification', `To ${uid}: ${msg}`);
   await syncRemote(true);
@@ -2120,7 +2246,7 @@ function serviceDetailView() {
         ${!hasRateBox ? `<div class="sd-rate-box" style="margin-top:16px"><div><b>ⓘ Rate:</b> ${rupee(fp)}</div><div><b>Balance:</b> ${rupee(me.wallet)}</div></div>` : ''}
         <div class="sd-action-bar">
           <div class="sd-price-cell">${rupee(fp)}</div>
-          <button id="sd_submit_btn" class="sd-submit-cell" onclick="submitOrder('${s.id}')" ${(low||isSubmitting)?'disabled':''}>${isSubmitting ? '⏳ Processing...' : (s.isApi?'⚡ Generate / Run API':'✈ Submit Order')}</button>
+          <button id="sd_submit_btn" class="sd-submit-cell" onclick="submitOrder('${s.id}')" ${(low||isSubmitting)?'disabled':''}>${isSubmitting ? '<span class="pp-spinner"></span>Processing...' : (s.isApi?'⚡ Generate / Run API':'✈ Submit Order')}</button>
         </div>
         <div class="sd-recent-title">🕒 Recent Downloads</div>
         <div class="tw"><table class="sd-table"><thead><tr><th>#</th><th>Details</th><th>Status</th><th>Date</th><th>₹</th><th>Action</th></tr></thead><tbody>
@@ -2136,10 +2262,10 @@ function serviceDetailView() {
       <div class="sd-hdr teal"><span>ⓘ About This Service</span></div>
       <div class="sd-body">
         <div class="sd-sec-title">✔ Features:</div>
-        <ul class="sd-list"><li>✅ Instant processing & auto-refund on failure</li><li>✅ 1-click download from Recent Downloads</li></ul>
+        <ul class="sd-list"><li>✅ Instant processing & fast response</li><li>✅ 1-click download from Recent Downloads</li></ul>
         <div class="sd-sec-title">⚙ How It Works:</div>
         <ol class="sd-steps">${(s.instructions||['Details bharein aur submit karein.']).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-        <div class="sd-warn-box">⚠️ Sahi details fill karein; fail hone par paisa wallet me auto-refund hoga.</div>
+        <div class="sd-warn-box">⚠️ Sahi details fill karein; manual service me admin ke reject karne par hi refund hoga.</div>
       </div>
     </div>
   </div>`;
@@ -2175,7 +2301,7 @@ async function submitOrder(id) {
   isSubmitting = true;
   lastSubmitMsg = ''; lastSubmitErr = '';
   const btn = $('#sd_submit_btn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Submitting securely...'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="pp-spinner"></span>Submitting...'; }
   const closeProc = () => { const m = $('#searchModal'); if (m) m.innerHTML = ''; };
   if (!me) { isSubmitting = false; return toast('Pehle login karein'); }
   const s = D.services.find(x => x.id === id);
@@ -2187,11 +2313,19 @@ async function submitOrder(id) {
     if (!el) continue;
     const isFile = f.type === 'file';
     const rawVal = isFile ? (el.files && el.files[0] ? el.files[0].name : '') : String(el.value || '').trim();
-    if (f.req && !rawVal) { isSubmitting = false; return toast(`${f.label} zaroori hai.`); }
+    if (f.req && !rawVal) {
+      isSubmitting = false;
+      if (btn) { btn.disabled = false; btn.innerHTML = s.isApi ? '⚡ Generate / Run API' : '✈ Submit Order'; }
+      return toast(`${f.label} zaroori hai.`);
+    }
     let val = rawVal;
     if (isFile && el.files && el.files[0]) {
       const fileObj = el.files[0];
-      if (fileObj.size > 8 * 1024 * 1024) { isSubmitting = false; return toast('File 8 MB se chhoti honi chahiye'); }
+      if (fileObj.size > 8 * 1024 * 1024) {
+        isSubmitting = false;
+        if (btn) { btn.disabled = false; btn.innerHTML = s.isApi ? '⚡ Generate / Run API' : '✈ Submit Order'; }
+        return toast('File 8 MB se chhoti honi chahiye');
+      }
       val = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(fileObj.name); fr.readAsDataURL(fileObj); });
     }
     formData[f.label] = val;
@@ -2199,7 +2333,6 @@ async function submitOrder(id) {
   }
 
   try {
-    // The server atomically saves the order and debits wallet before any API call.
     const requestKey = `${me.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const createdRes = await fetch('/api/orders/submit', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
